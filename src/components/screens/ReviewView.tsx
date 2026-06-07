@@ -1,15 +1,102 @@
 import React from 'react';
-import { StyleSheet, View, Pressable, ScrollView } from 'react-native';
+import { StyleSheet, View, Pressable, ScrollView, ActivityIndicator, Modal } from 'react-native';
 import { ThemedText } from '../themed-text';
 import { ThemedView } from '../themed-view';
 import { useApp } from '@/hooks/AppContext';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 import { CustomIcon } from '../ui/CustomIcon';
+import { InterstitialAd, RewardedInterstitialAd, AdEventType, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+
+const REWARDED_INTERSTITIAL_AD_UNIT_ID = (__DEV__ || process.env.EXPO_PUBLIC_USE_TEST_ADS === 'true') ? TestIds.REWARDED_INTERSTITIAL : 'ca-app-pub-2856962584070142/7855835097';
+const INTERSTITIAL_AD_UNIT_ID = (__DEV__ || process.env.EXPO_PUBLIC_USE_TEST_ADS === 'true') ? TestIds.INTERSTITIAL : 'ca-app-pub-2856962584070142/8039364009';
 
 export default function ReviewView() {
-  const { activeQuizQuestions, activeQuizAnswers, activeQuizScore, quitQuiz, language } = useApp();
+  const { activeQuizQuestions, activeQuizAnswers, activeQuizScore, quitQuiz, language, adsInitialized, activeMockTestId } = useApp();
   const theme = useTheme();
+  const [adLoading, setAdLoading] = React.useState(true);
+
+  const isMockQuiz = activeMockTestId !== null;
+
+  React.useEffect(() => {
+    if (!adsInitialized) {
+      setAdLoading(false);
+      return;
+    }
+
+    let adInstance: any = null;
+    let unsubscribe: () => void = () => {};
+
+    // 5 second safety timeout to avoid user being stuck forever if ad fails to load silently
+    const timeoutTimer = setTimeout(() => {
+      console.log('ReviewView: Ad loading timeout reached, dismissing loader');
+      setAdLoading(false);
+    }, 5000);
+
+    if (isMockQuiz) {
+      console.log('ReviewView: Creating Rewarded Interstitial for unit:', REWARDED_INTERSTITIAL_AD_UNIT_ID);
+      adInstance = RewardedInterstitialAd.createForAdRequest(REWARDED_INTERSTITIAL_AD_UNIT_ID, {
+        requestNonPersonalizedAdsOnly: true,
+      });
+
+      const unsubEarned = adInstance.addAdEventListener(RewardedAdEventType.EARNED_REWARD, (reward: any) => {
+        console.log('ReviewView: User earned reward:', reward);
+      });
+
+      const unsubLoaded = adInstance.addAdEventListener(RewardedAdEventType.LOADED, () => {
+        console.log('ReviewView: Rewarded Interstitial Loaded, showing...');
+        clearTimeout(timeoutTimer);
+        setAdLoading(false);
+        adInstance.show().catch((err: any) => {
+          console.error('ReviewView: Failed to show Rewarded Interstitial:', err);
+        });
+      });
+
+      const unsubError = adInstance.addAdEventListener(AdEventType.ERROR, (error: any) => {
+        console.error('ReviewView: Rewarded Interstitial load/show error:', error);
+        clearTimeout(timeoutTimer);
+        setAdLoading(false);
+      });
+
+      unsubscribe = () => {
+        unsubEarned();
+        unsubLoaded();
+        unsubError();
+      };
+    } else {
+      console.log('ReviewView: Creating Normal Interstitial for unit:', INTERSTITIAL_AD_UNIT_ID);
+      adInstance = InterstitialAd.createForAdRequest(INTERSTITIAL_AD_UNIT_ID, {
+        requestNonPersonalizedAdsOnly: true,
+      });
+
+      const unsubLoaded = adInstance.addAdEventListener(AdEventType.LOADED, () => {
+        console.log('ReviewView: Normal Interstitial Loaded, showing...');
+        clearTimeout(timeoutTimer);
+        setAdLoading(false);
+        adInstance.show().catch((err: any) => {
+          console.error('ReviewView: Failed to show Normal Interstitial:', err);
+        });
+      });
+
+      const unsubError = adInstance.addAdEventListener(AdEventType.ERROR, (error: any) => {
+        console.error('ReviewView: Normal Interstitial load/show error:', error);
+        clearTimeout(timeoutTimer);
+        setAdLoading(false);
+      });
+
+      unsubscribe = () => {
+        unsubLoaded();
+        unsubError();
+      };
+    }
+
+    adInstance.load();
+
+    return () => {
+      clearTimeout(timeoutTimer);
+      unsubscribe();
+    };
+  }, [adsInitialized, isMockQuiz]);
 
   const total = activeQuizQuestions.length;
   const percentage = Math.round((activeQuizScore / total) * 100);
@@ -149,6 +236,27 @@ export default function ReviewView() {
           <ThemedText style={styles.btnText}>{language === 'ta' ? 'தொடர்க' : 'Continue'}</ThemedText>
         </Pressable>
       </View>
+
+      {/* Ad Loading Overlay Modal */}
+      <Modal
+        transparent
+        visible={adLoading}
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => {}}
+      >
+        <View style={styles.loaderOverlay}>
+          <View style={[styles.loaderCard, { backgroundColor: theme.backgroundElement }]}>
+            <ActivityIndicator size="large" color={theme.primary} />
+            <ThemedText style={styles.loaderText}>
+              {language === 'ta' ? 'விடைகளைத் தயார் செய்கிறது...' : 'Loading your results...'}
+            </ThemedText>
+            <ThemedText style={styles.loaderSubText}>
+              {language === 'ta' ? 'தயவுசெய்து காத்திருக்கவும்' : 'Please wait a moment'}
+            </ThemedText>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -295,5 +403,42 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 16,
     fontWeight: '700',
+  },
+  adContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.one,
+    backgroundColor: 'transparent',
+  },
+  loaderOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loaderCard: {
+    padding: Spacing.four,
+    borderRadius: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '80%',
+    maxWidth: 320,
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    gap: Spacing.two,
+  },
+  loaderText: {
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: Spacing.two,
+  },
+  loaderSubText: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
   },
 });

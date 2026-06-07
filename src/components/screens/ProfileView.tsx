@@ -19,6 +19,7 @@ export default function ProfileView() {
     signInWithEmail,
     signUpWithEmail,
     signOutUser,
+    setIsAuthModalOpen,
   } = useApp();
   const theme = useTheme();
   const [email, setEmail] = useState('');
@@ -91,58 +92,26 @@ export default function ProfileView() {
           </View>
         ) : !user ? (
           <ThemedView type="backgroundElement" style={styles.authCard}>
-            <ThemedText style={styles.authTitle}>
-              {isLoginMode
-                ? (language === 'ta' ? 'உள்நுழைக' : 'Sign In')
-                : (language === 'ta' ? 'பதிவு செய்க' : 'Sign Up')}
-            </ThemedText>
-            <ThemedText style={styles.authSubtitle} themeColor="textSecondary">
-              {isLoginMode
-                ? (language === 'ta' ? 'தொடர உங்கள் கணக்கில் உள்நுழையவும்' : 'Sign in to sync your progress')
-                : (language === 'ta' ? 'இலவசமாக புதிய கணக்கை உருவாக்கவும்' : 'Create a new account for free')}
-            </ThemedText>
-
-            <TextInput
-              placeholder={language === 'ta' ? 'மின்னஞ்சல்' : 'Email'}
-              value={email}
-              onChangeText={setEmail}
-              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-              placeholderTextColor={theme.textSecondary}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-
-            <TextInput
-              placeholder={language === 'ta' ? 'கடவுச்சொல்' : 'Password'}
-              value={password}
-              onChangeText={setPassword}
-              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-              placeholderTextColor={theme.textSecondary}
-              secureTextEntry
-              autoCapitalize="none"
-            />
+            <View style={{ alignItems: 'center', marginVertical: Spacing.two }}>
+              <View style={[styles.avatarCircle, { backgroundColor: `${theme.primary}15`, width: 80, height: 80, borderRadius: 40 }]}>
+                <ThemedText style={{ fontSize: 40 }}>👤</ThemedText>
+              </View>
+              <ThemedText style={[styles.authTitle, { marginTop: Spacing.two, fontWeight: '800' }]}>
+                {language === 'ta' ? 'விருந்தினர் கணக்கு' : 'Guest Account'}
+              </ThemedText>
+              <ThemedText style={[styles.authSubtitle, { textAlign: 'center', marginTop: Spacing.one, paddingHorizontal: Spacing.two }]} themeColor="textSecondary">
+                {language === 'ta'
+                  ? 'விவரங்கள் மற்றும் தயாரிப்பு நிலையைச் சேமிக்க உங்கள் கணக்கை இணைக்கவும்'
+                  : 'Connect your account to sync your preparation data and progress across devices'}
+              </ThemedText>
+            </View>
 
             <Pressable
-              onPress={handleAuth}
-              disabled={loading}
+              onPress={() => setIsAuthModalOpen(true)}
               style={[styles.authBtn, { backgroundColor: theme.primary }]}
             >
-              {loading ? (
-                <ActivityIndicator color="#FFF" />
-              ) : (
-                <ThemedText style={styles.authBtnText}>
-                  {isLoginMode
-                    ? (language === 'ta' ? 'உள்நுழைக' : 'Sign In')
-                    : (language === 'ta' ? 'பதிவு செய்க' : 'Sign Up')}
-                </ThemedText>
-              )}
-            </Pressable>
-
-            <Pressable onPress={() => setIsLoginMode(!isLoginMode)} style={styles.toggleBtn}>
-              <ThemedText style={[styles.toggleBtnText, { color: theme.primary }]}>
-                {isLoginMode
-                  ? (language === 'ta' ? 'புதிய கணக்கு உருவாக்கவா? பதிவு செய்க' : 'Need an account? Sign Up')
-                  : (language === 'ta' ? 'ஏற்கனவே கணக்கு உள்ளதா? உள்நுழைக' : 'Have an account? Sign In')}
+              <ThemedText style={styles.authBtnText}>
+                {language === 'ta' ? 'உள்நுழைய / கணக்கை உருவாக்க' : 'Sign In / Sign Up'}
               </ThemedText>
             </Pressable>
           </ThemedView>
@@ -154,11 +123,16 @@ export default function ProfileView() {
             </View>
             <View style={styles.userInfo}>
               <ThemedText style={styles.userName}>
-                {user.email?.split('@')[0] || (language === 'ta' ? 'பயனர்' : 'User')}
+                {user.displayName || user.email?.split('@')[0] || (language === 'ta' ? 'பயனர்' : 'User')}
               </ThemedText>
               <ThemedText style={styles.userEmail} themeColor="textSecondary">
                 {user.email}
               </ThemedText>
+              {user.phoneNumber && (
+                <ThemedText style={{ fontSize: 13, marginTop: 2 }} themeColor="textSecondary">
+                  {user.phoneNumber}
+                </ThemedText>
+              )}
             </View>
             <Pressable onPress={handleSignOut} style={styles.logoutBtn}>
               <CustomIcon name="quit" size={20} color={theme.danger} />

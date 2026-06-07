@@ -1,28 +1,128 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, ScrollView } from 'react-native';
 import { ThemedText } from '../themed-text';
 import { ThemedView } from '../themed-view';
 import { useApp } from '@/hooks/AppContext';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
-import { ACHIEVEMENTS } from '@/constants/mockData';
 import { CustomIcon } from '../ui/CustomIcon';
+import { db } from '@/firebaseConfig';
+import { collection, getDocs } from 'firebase/firestore';
 
 export default function ProgressView() {
-  const { language, accuracy, totalSolvedCount, streak } = useApp();
+  const { language, accuracy, totalSolvedCount, streak, user, todaySolvedCount, subjectStats } = useApp();
   const theme = useTheme();
 
-  const weeklyChartData = [
-    { day: language === 'ta' ? 'தி' : 'M', count: 12 },
-    { day: language === 'ta' ? 'செ' : 'T', count: 25 },
-    { day: language === 'ta' ? 'பு' : 'W', count: 10 },
-    { day: language === 'ta' ? 'வி' : 'T', count: 32 },
-    { day: language === 'ta' ? 'வெ' : 'F', count: 18 },
-    { day: language === 'ta' ? 'ச' : 'S', count: 40 },
-    { day: language === 'ta' ? 'ஞா' : 'S', count: 5 },
+  const [weeklyChartData, setWeeklyChartData] = useState<{ day: string; count: number; dateStr: string }[]>([]);
+
+  useEffect(() => {
+    const loadWeeklyStats = async () => {
+      const daysOfWeekEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const daysOfWeekTa = ['ஞா', 'தி', 'செ', 'பு', 'வி', 'வெ', 'ச'];
+      
+      const last7DaysData = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() - (6 - i));
+        const dateStr = d.toISOString().split('T')[0];
+        const dayLabel = language === 'ta' ? daysOfWeekTa[d.getDay()] : daysOfWeekEn[d.getDay()];
+        return { dateStr, day: dayLabel, count: 0 };
+      });
+
+      if (user) {
+        try {
+          const querySnapshot = await getDocs(collection(db, 'users', user.uid, 'dailyStats'));
+          const countsMap: Record<string, number> = {};
+          querySnapshot.forEach((doc) => {
+            countsMap[doc.id] = doc.data().solvedCount || 0;
+          });
+          
+          last7DaysData.forEach((dayData) => {
+            if (countsMap[dayData.dateStr] !== undefined) {
+              dayData.count = countsMap[dayData.dateStr];
+            }
+          });
+        } catch (error) {
+          console.error("Error loading weekly stats:", error);
+        }
+      } else {
+        // Guest mode
+        const todayStr = new Date().toISOString().split('T')[0];
+        last7DaysData.forEach((dayData) => {
+          if (dayData.dateStr === todayStr) {
+            dayData.count = todaySolvedCount;
+          }
+        });
+      }
+      setWeeklyChartData(last7DaysData);
+    };
+    
+    loadWeeklyStats();
+  }, [user, language, todaySolvedCount]);
+
+  const maxCount = Math.max(...weeklyChartData.map((d) => d.count), 1);
+
+  const subjectPerformance = Object.entries(subjectStats).map(([subjId, stats]) => {
+    const acc = stats.solved > 0 ? Math.round((stats.correct / stats.solved) * 100) : 0;
+    const names: Record<string, { en: string; ta: string }> = {
+      tamil: { en: 'General Tamil', ta: 'பொதுத் தமிழ்' },
+      history: { en: 'History of India', ta: 'இந்திய வரலாறு' },
+      polity: { en: 'Indian Polity', ta: 'இந்திய ஆட்சியியல்' },
+      geography: { en: 'Geography', ta: 'புவியியல்' },
+      science: { en: 'General Science', ta: 'பொது அறிவியல்' },
+      economy: { en: 'Indian Economy', ta: 'இந்தியப் பொருளாதாரம்' },
+      current_affairs: { en: 'Current Affairs', ta: 'நடப்பு நிகழ்வுகள்' },
+    };
+    const nameObj = names[subjId] || { en: subjId, ta: subjId };
+    return {
+      id: subjId,
+      name: language === 'ta' ? nameObj.ta : nameObj.en,
+      accuracy: acc,
+      solved: stats.solved,
+    };
+  });
+
+  const strongSubjects = subjectPerformance.filter(s => s.accuracy >= 70 && s.solved > 0);
+  const weakSubjects = subjectPerformance.filter(s => s.accuracy < 70 && s.solved > 0);
+
+  const dynamicAchievements = [
+    {
+      id: "streak_3",
+      titleTa: "தொடர் நாயகன் (3 நாட்கள்)",
+      titleEn: "Streak Master (3 Days)",
+      descriptionTa: "தொடர்ந்து 3 நாட்கள் படித்துப் பயிற்சி செய்தமைக்காக.",
+      descriptionEn: "For studying and practicing 3 days in a row.",
+      icon: "flame.fill" as const,
+      unlocked: streak >= 3,
+    },
+    {
+      id: "first_100",
+      titleTa: "சதமடித்தவர்",
+      titleEn: "Centurion",
+      descriptionTa: "100 கேள்விகளுக்குப் பதிலளித்தமைக்காக.",
+      descriptionEn: "For solving 100 questions.",
+      icon: "trophy.fill" as const,
+      unlocked: totalSolvedCount >= 100,
+    },
+    {
+      id: "perfect_score",
+      titleTa: "துல்லிய திலகம்",
+      titleEn: "Perfect Scorer",
+      descriptionTa: "100% துல்லியமாக விடையளித்தமைக்காக.",
+      descriptionEn: "For achieving 100% accuracy with at least 10 solved questions.",
+      icon: "star.circle.fill" as const,
+      unlocked: accuracy === 100 && totalSolvedCount >= 10,
+    },
+    {
+      id: "mock_champ",
+      titleTa: "முழுத்தேர்வு வீரன்",
+      titleEn: "Mock Champion",
+      descriptionTa: "ஏதேனும் ஒரு வினாடி வினாவை முடித்தமைக்காக.",
+      descriptionEn: "For successfully completing a practice session.",
+      icon: "checkmark.seal.fill" as const,
+      unlocked: totalSolvedCount > 0,
+    },
   ];
 
-  const maxCount = Math.max(...weeklyChartData.map((d) => d.count));
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
@@ -91,14 +191,18 @@ export default function ProgressView() {
                 {language === 'ta' ? '💪 வலிமையானவை' : '💪 Strong Subjects'}
               </ThemedText>
             </View>
-            <View style={styles.subjectItem}>
-              <ThemedText style={styles.subjName}>{language === 'ta' ? 'பொதுத் தமிழ்' : 'General Tamil'}</ThemedText>
-              <ThemedText style={styles.subjScore}>92%</ThemedText>
-            </View>
-            <View style={styles.subjectItem}>
-              <ThemedText style={styles.subjName}>{language === 'ta' ? 'இந்திய ஆட்சியியல்' : 'Indian Polity'}</ThemedText>
-              <ThemedText style={styles.subjScore}>85%</ThemedText>
-            </View>
+            {strongSubjects.length === 0 ? (
+              <ThemedText style={styles.emptySubjText} themeColor="textSecondary">
+                {language === 'ta' ? 'விவரங்கள் இல்லை (துல்லியம் >= 70%)' : 'No data yet (Accuracy >= 70%)'}
+              </ThemedText>
+            ) : (
+              strongSubjects.map((s) => (
+                <View key={s.id} style={styles.subjectItem}>
+                  <ThemedText style={styles.subjName}>{s.name}</ThemedText>
+                  <ThemedText style={styles.subjScore}>{s.accuracy}%</ThemedText>
+                </View>
+              ))
+            )}
           </ThemedView>
 
           <ThemedView type="backgroundElement" style={styles.subjectCard}>
@@ -107,14 +211,18 @@ export default function ProgressView() {
                 {language === 'ta' ? '⚠️ கூடுதல் கவனம் தேவை' : '⚠️ Focus Needed'}
               </ThemedText>
             </View>
-            <View style={styles.subjectItem}>
-              <ThemedText style={styles.subjName}>{language === 'ta' ? 'பொது அறிவியல்' : 'General Science'}</ThemedText>
-              <ThemedText style={styles.subjScore}>61%</ThemedText>
-            </View>
-            <View style={styles.subjectItem}>
-              <ThemedText style={styles.subjName}>{language === 'ta' ? 'பொருளாதாரம்' : 'Indian Economy'}</ThemedText>
-              <ThemedText style={styles.subjScore}>54%</ThemedText>
-            </View>
+            {weakSubjects.length === 0 ? (
+              <ThemedText style={styles.emptySubjText} themeColor="textSecondary">
+                {language === 'ta' ? 'விவரங்கள் இல்லை (துல்லியம் < 70%)' : 'No data yet (Accuracy < 70%)'}
+              </ThemedText>
+            ) : (
+              weakSubjects.map((s) => (
+                <View key={s.id} style={styles.subjectItem}>
+                  <ThemedText style={styles.subjName}>{s.name}</ThemedText>
+                  <ThemedText style={styles.subjScore}>{s.accuracy}%</ThemedText>
+                </View>
+              ))
+            )}
           </ThemedView>
         </View>
 
@@ -124,7 +232,7 @@ export default function ProgressView() {
             {language === 'ta' ? 'சாதனைப் பதக்கங்கள்' : 'Achievement Badges'}
           </ThemedText>
           <View style={styles.badgeGrid}>
-            {ACHIEVEMENTS.map((badge) => (
+            {dynamicAchievements.map((badge) => (
               <ThemedView
                 key={badge.id}
                 type="backgroundElement"
@@ -268,6 +376,12 @@ const styles = StyleSheet.create({
   subjScore: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  emptySubjText: {
+    fontSize: 11,
+    fontStyle: 'italic',
+    textAlign: 'center',
+    marginTop: 8,
   },
   badgeSection: {
     marginTop: Spacing.one,

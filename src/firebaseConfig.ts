@@ -13,6 +13,8 @@ const firebaseConfig = {
   appId: "1:563701649185:android:cac721cdcf28366e40f860"
 };
 
+import { getFirestore } from 'firebase/firestore';
+
 // Initialize Firebase
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
@@ -21,4 +23,24 @@ const auth = initializeAuth(app, {
   persistence: getReactNativePersistence(AsyncStorage)
 });
 
-export { app, auth };
+const db = getFirestore(app);
+
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
+
+const signInWithGoogle = async () => {
+  GoogleSignin.configure({
+    webClientId: '563701649185-lkm4qv2uldsssgdb8nu90sc26gitscsq.apps.googleusercontent.com',
+  });
+  await GoogleSignin.hasPlayServices();
+  const response = await GoogleSignin.signIn();
+  const idToken = (response as any).idToken || (response as any).data?.idToken;
+  if (!idToken) {
+    throw new Error("No ID token found from Google Sign-In");
+  }
+  const credential = GoogleAuthProvider.credential(idToken);
+  return signInWithCredential(auth, credential);
+};
+
+export { app, auth, db, signInWithGoogle };
+

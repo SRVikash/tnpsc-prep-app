@@ -6,6 +6,8 @@ import { useApp } from '@/hooks/AppContext';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 import { CustomIcon } from '../ui/CustomIcon';
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+const BANNER_AD_UNIT_ID = (__DEV__ || process.env.EXPO_PUBLIC_USE_TEST_ADS === 'true') ? TestIds.BANNER : 'ca-app-pub-2856962584070142/5987915737';
 
 export default function HomeView() {
   const {
@@ -18,6 +20,10 @@ export default function HomeView() {
     startQuiz,
     setCurrentTab,
     setCurrentSubView,
+    adsInitialized,
+    user,
+    themeMode,
+    setThemeMode,
   } = useApp();
 
   const theme = useTheme();
@@ -34,7 +40,7 @@ export default function HomeView() {
       setCurrentTab('quiz');
       setCurrentSubView('mock-test');
     } else if (type === 'current') {
-      setCurrentTab('study');
+      setCurrentSubView('current-affairs');
     } else if (type === 'bookmark') {
       setCurrentTab('study');
     } else if (type === 'pyq') {
@@ -43,158 +49,190 @@ export default function HomeView() {
     }
   };
 
+  const displayName = user
+    ? (user.displayName || user.email?.split('@')[0] || (language === 'ta' ? 'பயனர்' : 'Aspirant'))
+    : (language === 'ta' ? 'விருந்தினர்' : 'Guest');
+
+  const greeting = language === 'ta'
+    ? `வணக்கம், ${displayName}! 👋`
+    : `Hello, ${displayName}! 👋`;
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.header}>
-        <View>
-          <ThemedText style={styles.welcomeText}>
-            {language === 'ta' ? 'வணக்கம்! 👋' : language === 'en' ? 'Hello! 👋' : 'வணக்கம் / Hello! 👋'}
-          </ThemedText>
-          <ThemedText style={styles.examText} themeColor="textSecondary">
-            {selectedExam} Aspirant
-          </ThemedText>
-        </View>
-
-        <Pressable
-          onPress={toggleLanguage}
-          style={[styles.langBtn, { borderColor: theme.primary, backgroundColor: `${theme.primary}10` }]}>
-          <ThemedText style={[styles.langBtnText, { color: theme.primary }]}>
-            {language === 'ta' ? 'தமிழ்' : language === 'en' ? 'English' : 'Bilingual / இருமொழி'}
-          </ThemedText>
-        </Pressable>
-      </View>
-
-      {/* Motivational Banner */}
-      <ThemedView type="primary" style={[styles.motivationalCard, { backgroundColor: theme.primary }]}>
-        <View style={styles.motivationalContent}>
-          <ThemedText style={styles.motivationalTitle}>
-            {language === 'ta' ? 'முயற்சி திருவினையாக்கும்!' : language === 'en' ? 'Effort yields success!' : 'முயற்சி திருவினையாக்கும்! / Effort yields success!'}
-          </ThemedText>
-          <ThemedText style={styles.motivationalSubtitle}>
-            {language === 'ta'
-              ? 'உங்கள் அரசு அதிகாரி கனவை நனவாக்க தினமும் பயிற்சி செய்யுங்கள்.'
-              : language === 'en'
-              ? 'Practice daily to achieve your dream of becoming a government officer.'
-              : 'உங்கள் அரசு அதிகாரி கனவை நனவாக்க தினமும் பயிற்சி செய்யுங்கள். / Practice daily to achieve your dream of becoming a government officer.'}
-          </ThemedText>
-        </View>
-        <CustomIcon name="trophy" size={48} style={styles.motivationalIcon} />
-      </ThemedView>
-
-      {/* Streak & Today's Progress Cards */}
-      <View style={styles.statsContainer}>
-        <ThemedView type="backgroundElement" style={styles.statCard}>
-          <View style={styles.statHeader}>
-            <CustomIcon name="flame" size={24} color={theme.warning} />
-            <ThemedText style={styles.statTitle}>
-              {language === 'ta' ? 'தொடர் நாள்' : language === 'en' ? 'Streak' : 'Streak / தொடர் நாள்'}
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
+        <View style={styles.header}>
+          <View style={styles.welcomeContainer}>
+            <ThemedText style={styles.welcomeText} numberOfLines={1} ellipsizeMode="tail">
+              {greeting}
+            </ThemedText>
+            <ThemedText style={styles.examText} themeColor="textSecondary" numberOfLines={1} ellipsizeMode="tail">
+              {selectedExam} Aspirant
             </ThemedText>
           </View>
-          <ThemedText style={styles.statValue}>
-            {streak} {language === 'ta' ? 'நாட்கள்' : language === 'en' ? 'Days' : 'Days / நாட்கள்'}
-          </ThemedText>
-          <ThemedText style={styles.statSubText} themeColor="textSecondary">
-            {language === 'ta' ? 'தினமும் படித்து கோப்பையை வெல்!' : language === 'en' ? 'Keep it up! Keep learning.' : 'தினமும் படித்து கோப்பையை வெல்! / Keep it up! Keep learning.'}
-          </ThemedText>
+
+          <View style={styles.headerActionRow}>
+            <Pressable
+              onPress={() => setThemeMode(themeMode === 'light' ? 'dark' : 'light')}
+              style={[styles.themeBtn, { borderColor: theme.primary, backgroundColor: `${theme.primary}10` }]}>
+              <CustomIcon
+                name={themeMode === 'light' ? 'moon' : 'sunny'}
+                size={18}
+                color={theme.primary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={toggleLanguage}
+              style={[styles.langBtn, { borderColor: theme.primary, backgroundColor: `${theme.primary}10` }]}>
+              <ThemedText style={[styles.langBtnText, { color: theme.primary }]}>
+                {language === 'ta' ? 'தமிழ்' : 'English'}
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Motivational Banner */}
+        <ThemedView type="primary" style={[styles.motivationalCard, { backgroundColor: theme.primary }]}>
+          <View style={styles.motivationalContent}>
+            <ThemedText style={styles.motivationalTitle}>
+              {language === 'ta' ? 'முயற்சி திருவினையாக்கும்!' : 'Effort yields success!'}
+            </ThemedText>
+            <ThemedText style={styles.motivationalSubtitle}>
+              {language === 'ta'
+                ? 'உங்கள் அரசு அதிகாரி கனவை நனவாக்க தினமும் பயிற்சி செய்யுங்கள்.'
+                : 'Practice daily to achieve your dream of becoming a government officer.'}
+            </ThemedText>
+          </View>
+          <CustomIcon name="trophy" size={48} color="#FFF" style={styles.motivationalIcon} />
         </ThemedView>
 
-        <ThemedView type="backgroundElement" style={styles.statCard}>
-          <View style={styles.statHeader}>
-            <CustomIcon name="progress" size={24} color={theme.secondary} />
-            <ThemedText style={styles.statTitle}>
-              {language === 'ta' ? 'இன்றைய இலக்கு' : language === 'en' ? "Today's Goal" : "Today's Goal / இன்றைய இலக்கு"}
-            </ThemedText>
-          </View>
-          <ThemedText style={styles.statValue}>
-            {todaySolvedCount}/{dailyGoal}
-          </ThemedText>
-          <View style={styles.progressContainer}>
-            <View style={[styles.progressBarBg, { backgroundColor: theme.backgroundSelected }]}>
-              <View style={[styles.progressBar, { width: `${progressPercent}%`, backgroundColor: theme.secondary }]} />
+        {/* Streak & Today's Progress Cards */}
+        <View style={styles.statsContainer}>
+          <ThemedView type="backgroundElement" style={styles.statCard}>
+            <View style={styles.statHeader}>
+              <CustomIcon name="flame" size={24} color={theme.warning} />
+              <ThemedText style={styles.statTitle}>
+                {language === 'ta' ? 'தொடர் நாள்' : 'Streak'}
+              </ThemedText>
             </View>
-            <ThemedText style={styles.progressPercent}>{progressPercent}%</ThemedText>
-          </View>
-        </ThemedView>
-      </View>
-
-      {/* CTAs */}
-      <View style={styles.ctaContainer}>
-        <Pressable
-          onPress={startDailyQuiz}
-          style={[styles.primaryCTA, { backgroundColor: theme.secondary }]}>
-          <CustomIcon name="star" size={24} color="#FFF" />
-          <View style={styles.ctaTextContainer}>
-            <ThemedText style={styles.ctaMainText}>
-              {language === 'ta' ? 'தினசரி தேர்வு' : language === 'en' ? 'Start Daily Quiz' : 'Start Daily Quiz / தினசரி தேர்வு'}
+            <ThemedText style={styles.statValue}>
+              {streak} {language === 'ta' ? 'நாட்கள்' : 'Days'}
             </ThemedText>
-            <ThemedText style={styles.ctaSubText}>
-              {language === 'ta' ? 'இன்றைய 10 முக்கிய வினாக்கள்' : language === 'en' ? "Today's 10 important questions" : "Today's 10 important questions / இன்றைய 10 முக்கிய வினாக்கள்"}
+            <ThemedText style={styles.statSubText} themeColor="textSecondary">
+              {language === 'ta' ? 'தினமும் படித்து கோப்பையை வெல்!' : 'Keep it up! Keep learning.'}
             </ThemedText>
-          </View>
-          <CustomIcon name="arrow" size={20} color="#FFF" />
-        </Pressable>
+          </ThemedView>
 
-        <Pressable
-          onPress={() => setCurrentTab('quiz')}
-          style={[styles.secondaryCTA, { borderColor: theme.primary, backgroundColor: `${theme.primary}10` }]}>
-          <CustomIcon name="book" size={24} color={theme.primary} />
-          <View style={styles.ctaTextContainer}>
-            <ThemedText style={[styles.ctaMainTextNative, { color: theme.primary }]}>
-              {language === 'ta' ? 'பயிற்சியைத் தொடர்' : language === 'en' ? 'Continue Learning' : 'Continue Learning / பயிற்சியைத் தொடர்'}
+          <ThemedView type="backgroundElement" style={styles.statCard}>
+            <View style={styles.statHeader}>
+              <CustomIcon name="progress" size={24} color={theme.secondary} />
+              <ThemedText style={styles.statTitle}>
+                {language === 'ta' ? 'இன்றைய இலக்கு' : "Today's Goal"}
+              </ThemedText>
+            </View>
+            <ThemedText style={styles.statValue}>
+              {todaySolvedCount}/{dailyGoal}
             </ThemedText>
-            <ThemedText style={[styles.ctaSubTextNative, { color: theme.textSecondary }]}>
-              {language === 'ta' ? 'பாடவாரியாக வினாக்கள்' : language === 'en' ? 'Subject-wise quiz prep' : 'Subject-wise quiz prep / பாடவாரியாக வினாக்கள்'}
-            </ThemedText>
-          </View>
-          <CustomIcon name="chevron.right" size={16} color={theme.primary} />
-        </Pressable>
-      </View>
+            <View style={styles.progressContainer}>
+              <View style={[styles.progressBarBg, { backgroundColor: theme.backgroundSelected }]}>
+                <View style={[styles.progressBar, { width: `${progressPercent}%`, backgroundColor: theme.secondary }]} />
+              </View>
+              <ThemedText style={styles.progressPercent}>{progressPercent}%</ThemedText>
+            </View>
+          </ThemedView>
+        </View>
 
-      {/* Quick Access Section */}
-      <View style={styles.quickAccessSection}>
-        <ThemedText style={styles.sectionTitle}>
-          {language === 'ta' ? 'விரைவு அணுகல்' : language === 'en' ? 'Quick Access' : 'Quick Access / விரைவு அணுகல்'}
-        </ThemedText>
-
-        <View style={styles.grid}>
+        {/* CTAs */}
+        <View style={styles.ctaContainer}>
           <Pressable
-            onPress={() => handleQuickAccess('mock')}
-            style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
-            <CustomIcon name="badge" size={32} />
-            <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'மாதிரித் தேர்வு' : language === 'en' ? 'Mock Test' : 'Mock Test / மாதிரித் தேர்வு'}
-            </ThemedText>
+            onPress={startDailyQuiz}
+            style={[styles.primaryCTA, { backgroundColor: theme.secondary }]}>
+            <CustomIcon name="star" size={24} color="#FFF" />
+            <View style={styles.ctaTextContainer}>
+              <ThemedText style={styles.ctaMainText}>
+                {language === 'ta' ? 'தினசரி தேர்வு' : 'Start Daily Quiz'}
+              </ThemedText>
+              <ThemedText style={styles.ctaSubText}>
+                {language === 'ta' ? 'இன்றைய 10 முக்கிய வினாக்கள்' : "Today's 10 important questions"}
+              </ThemedText>
+            </View>
+            <CustomIcon name="arrow" size={20} color="#FFF" />
           </Pressable>
 
           <Pressable
-            onPress={() => handleQuickAccess('current')}
-            style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
-            <CustomIcon name="newspaper" size={32} />
-            <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'நடப்பு நிகழ்வுகள்' : language === 'en' ? 'Current Affairs' : 'Current Affairs / நடப்பு நிகழ்வுகள்'}
-            </ThemedText>
-          </Pressable>
-
-          <Pressable
-            onPress={() => handleQuickAccess('bookmark')}
-            style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
-            <CustomIcon name="bookmark.fill" size={32} />
-            <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'சேமித்தவை' : language === 'en' ? 'Bookmarks' : 'Bookmarks / சேமித்தவை'}
-            </ThemedText>
-          </Pressable>
-
-          <Pressable
-            onPress={() => handleQuickAccess('pyq')}
-            style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
-            <CustomIcon name="building.columns" size={32} />
-            <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'முந்தைய தாள்கள்' : language === 'en' ? 'PYQ papers' : 'PYQ papers / முந்தைய தாள்கள்'}
-            </ThemedText>
+            onPress={() => setCurrentTab('quiz')}
+            style={[styles.secondaryCTA, { borderColor: theme.primary, backgroundColor: `${theme.primary}10` }]}>
+            <CustomIcon name="book" size={24} color={theme.primary} />
+            <View style={styles.ctaTextContainer}>
+              <ThemedText style={[styles.ctaMainTextNative, { color: theme.primary }]}>
+                {language === 'ta' ? 'பயிற்சியைத் தொடர்' : 'Continue Learning'}
+              </ThemedText>
+              <ThemedText style={[styles.ctaSubTextNative, { color: theme.textSecondary }]}>
+                {language === 'ta' ? 'பாடவாரியாக வினாக்கள்' : 'Subject-wise quiz prep'}
+              </ThemedText>
+            </View>
+            <CustomIcon name="chevron.right" size={16} color={theme.primary} />
           </Pressable>
         </View>
-      </View>
-    </ScrollView>
+
+        {/* Quick Access Section */}
+        <View style={styles.quickAccessSection}>
+          <ThemedText style={styles.sectionTitle}>
+            {language === 'ta' ? 'விரைவு அணுகல்' : 'Quick Access'}
+          </ThemedText>
+
+          <View style={styles.grid}>
+            <Pressable
+              onPress={() => handleQuickAccess('mock')}
+              style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
+              <CustomIcon name="badge" size={32} color={theme.primary} />
+              <ThemedText style={styles.gridCardText}>
+                {language === 'ta' ? 'மாதிரித் தேர்வு' : 'Mock Test'}
+              </ThemedText>
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleQuickAccess('current')}
+              style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
+              <CustomIcon name="newspaper" size={32} color={theme.primary} />
+              <ThemedText style={styles.gridCardText}>
+                {language === 'ta' ? 'நடப்பு நிகழ்வுகள்' : 'Current Affairs'}
+              </ThemedText>
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleQuickAccess('bookmark')}
+              style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
+              <CustomIcon name="bookmark.fill" size={32} color={theme.primary} />
+              <ThemedText style={styles.gridCardText}>
+                {language === 'ta' ? 'சேமித்தவை' : 'Bookmarks'}
+              </ThemedText>
+            </Pressable>
+
+            <Pressable
+              onPress={() => handleQuickAccess('pyq')}
+              style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
+              <CustomIcon name="building.columns" size={32} color={theme.primary} />
+              <ThemedText style={styles.gridCardText}>
+                {language === 'ta' ? 'முந்தைய தாள்கள்' : 'PYQ papers'}
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </ScrollView>
+
+      {adsInitialized && (
+        <View style={styles.adContainer}>
+          <BannerAd
+            unitId={BANNER_AD_UNIT_ID}
+            size={BannerAdSize.BANNER}
+            requestOptions={{
+              requestNonPersonalizedAdsOnly: true,
+            }}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -209,6 +247,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.three,
     marginTop: Spacing.two,
+  },
+  welcomeContainer: {
+    flex: 1,
+    marginRight: Spacing.two,
+  },
+  headerActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  themeBtn: {
+    padding: Spacing.one + 2,
+    borderRadius: Spacing.two,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   welcomeText: {
     fontSize: 22,
@@ -368,5 +422,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  adContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.one,
+    backgroundColor: 'transparent',
   },
 });

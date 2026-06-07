@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "563701649185",
+    "project_id": "tnpsc-prep-app",
+    "storage_bucket": "tnpsc-prep-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:563701649185:android:cac721cdcf28366e40f860",
+        "android_client_info": {
+          "package_name": "com.anonymous.tnpscprepapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "563701649185-6o9drvjv9pi1a2r3g0kckhlbisi8mmdo.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.anonymous.tnpscprepapp",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "563701649185-lkm4qv2uldsssgdb8nu90sc26gitscsq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTeOael8CBQ6qhpJr_rUvYAjXxyXbBbNM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "563701649185-lkm4qv2uldsssgdb8nu90sc26gitscsq.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

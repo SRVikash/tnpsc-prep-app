@@ -1,6 +1,9 @@
 export interface Question {
   id: string;
   category: string;
+  subjectId: string;
+  topicId: string;
+  examIds: string[];
   questionTa: string;
   questionEn: string;
   optionsTa: string[];
@@ -8,7 +11,7 @@ export interface Question {
   correctOptionIndex: number;
   explanationTa: string;
   explanationEn: string;
-  difficulty: "எளிது" | "மத்திமம்" | "கடினம்" | "Easy" | "Medium" | "Hard";
+  difficulty: string;
 }
 
 export interface SubjectCategory {
@@ -132,6 +135,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q1",
     category: "tamil",
+    subjectId: "tamil",
+    topicId: "pathinenkeelkanakku",
+    examIds: ["group4", "group2", "vao"],
     questionTa:
       "’எட்டுத்தொகை’ நூல்களில் முதலாவதாக வைத்து எண்ணப்படும் நூல் எது?",
     questionEn:
@@ -148,6 +154,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q2",
     category: "history",
+    subjectId: "history",
+    topicId: "indus_valley",
+    examIds: ["group4", "group2", "vao"],
     questionTa:
       "சிந்து சமவெளி நாகரிகத்தில் கப்பல் கட்டும் தளம் கண்டறியப்பட்ட இடம் எது?",
     questionEn:
@@ -164,6 +173,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q3",
     category: "polity",
+    subjectId: "polity",
+    topicId: "fundamental_rights",
+    examIds: ["group4", "group2", "vao"],
     questionTa:
       "இந்திய அரசியலமைப்பின் எந்தப் பிரிவு சட்டத்தின் முன் அனைவரும் சமம் என்று கூறுகிறது?",
     questionEn:
@@ -180,6 +192,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q4",
     category: "science",
+    subjectId: "science",
+    topicId: "photosynthesis",
+    examIds: ["group4", "group2"],
     questionTa:
       "தாவரங்கள் ஒளிச்சேர்க்கை செய்வதற்குத் தேவையான முக்கியமான நிறமி எது?",
     questionEn:
@@ -201,6 +216,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q5",
     category: "geography",
+    subjectId: "geography",
+    topicId: "peaks_rivers",
+    examIds: ["group4", "vao"],
     questionTa:
       "உலகின் மிக உயரமான சிகரமான எவரெஸ்ட் சிகரம் எந்த நாட்டில் அமைந்துள்ளது?",
     questionEn:
@@ -217,6 +235,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q6",
     category: "economy",
+    subjectId: "economy",
+    topicId: "green_revolution",
+    examIds: ["group4", "group2", "vao"],
     questionTa:
       "இந்தியாவில் பசுமைப் புரட்சியின் தந்தை என்று அழைக்கப்படுபவர் யார்?",
     questionEn: "Who is known as the Father of the Green Revolution in India?",
@@ -242,6 +263,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q7",
     category: "current_affairs",
+    subjectId: "current_affairs",
+    topicId: "excavations",
+    examIds: ["group4", "group2", "vao"],
     questionTa:
       "தமிழ்நாட்டில் எந்தக் கீழடி அகழ்வாராய்ச்சி அருங்காட்சியகம் அமைக்கப்பட்டுள்ள மாவட்டம் எது?",
     questionEn:
@@ -258,6 +282,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q8",
     category: "tamil",
+    subjectId: "tamil",
+    topicId: "poets",
+    examIds: ["group4", "vao"],
     questionTa: "’உவமைக் கவிஞர்’ என்று அழைக்கப்படுபவர் யார்?",
     questionEn: 'Who is famously known as "Uvamai Kavignar" (Poet of Similes)?',
     optionsTa: ["பாரதியார்", "பாரதிதாசன்", "சுரதா", "நாமக்கல் கவிஞர்"],
@@ -272,6 +299,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q9",
     category: "polity",
+    subjectId: "polity",
+    topicId: "preamble",
+    examIds: ["group4", "group2"],
     questionTa:
       "முகவுரை (Preamble) இந்திய அரசியலமைப்பின் திறவுகோல் என்று கூறியவர் யார்?",
     questionEn:
@@ -298,6 +328,9 @@ export const QUESTIONS: Question[] = [
   {
     id: "q10",
     category: "history",
+    subjectId: "history",
+    topicId: "marathas",
+    examIds: ["group4", "group2"],
     questionTa: "சிவாஜியின் முடிசூட்டு விழா எந்தக் கோட்டையில் நடைபெற்றது?",
     questionEn: "In which fort was Shivaji's coronation ceremony held?",
     optionsTa: [
@@ -318,49 +351,6 @@ export const QUESTIONS: Question[] = [
     explanationEn:
       "Chatrapati Shivaji was crowned at Raigarh Fort on June 6, 1674, where he assumed the title of Chatrapati.",
     difficulty: "Medium",
-  },
-];
-
-export const STUDY_NOTES: StudyNote[] = [
-  {
-    id: "sn1",
-    category: "tamil",
-    titleTa: "பதினெண்கீழ்க்கணக்கு நூல்கள்",
-    titleEn: "Pathinenkeelkanakku Texts",
-    contentTa:
-      "சங்க காலத்திற்குப் பிந்தைய காலத்தில் இயற்றப்பட்ட 18 அறநூல்களின் தொகுப்பு இதுவாகும். இதில் திருக்குறள், நாலடியார், பழமொழி நானூறு முதலியவை அடங்கும். பெரும்பாலானவை நீதி நெறிகளைப் போதிப்பவை.",
-    contentEn:
-      "A collection of 18 texts composed post the Sangam period, mostly focusing on ethics and moral conduct. Famous works include Tirukkural, Naladiyar, and Pazhamozhi Nanuru.",
-    importantFactsTa: [
-      "பதினெண்கீழ்க்கணக்கில் மிகப்பெரிய நூல் திருக்குறள் (1330 குறள்கள்).",
-      "மிகச்சிறிய நூல் கார்நாற்பது (40 பாடல்கள்).",
-      "ஒரே ஒரு வரலாற்று நூல் களவழி நாற்பது.",
-    ],
-    importantFactsEn: [
-      "The largest work in this compilation is Tirukkural (1330 couplets).",
-      "The smallest work is Kar Narpathu (40 songs).",
-      "The only historical work in this collection is Kalavazhi Narpathu.",
-    ],
-  },
-  {
-    id: "sn2",
-    category: "polity",
-    titleTa: "அடிப்படை உரிமைகள் (Fundamental Rights)",
-    titleEn: "Fundamental Rights",
-    contentTa:
-      "இந்திய அரசியலமைப்பின் பகுதி III-ல் சட்டப்பிரிவு 12 முதல் 35 வரை அடிப்படை உரிமைகள் விவரிக்கப்பட்டுள்ளன. இவை அமெரிக்க அரசியலமைப்பிலிருந்து பெறப்பட்டவை.",
-    contentEn:
-      "Part III of the Indian Constitution (Articles 12 to 35) defines the Fundamental Rights. These are inspired by the US Constitution's Bill of Rights.",
-    importantFactsTa: [
-      "ஆரம்பத்தில் 7 அடிப்படை உரிமைகள் இருந்தன, தற்போது 6 மட்டுமே உள்ளன.",
-      "சொத்துரிமை (சட்டப்பிரிவு 31) 44-வது திருத்தச்சட்டம் 1978 மூலம் நீக்கப்பட்டது.",
-      "பிரிவு 32 அரசியலமைப்பின் ஆன்மா என்று அம்பேத்கர் கூறுகிறார்.",
-    ],
-    importantFactsEn: [
-      "Originally there were 7 Fundamental Rights; now there are 6.",
-      "Right to Property (Article 31) was removed by the 44th Amendment in 1978.",
-      "Article 32 was described by Ambedkar as the heart and soul of the Constitution.",
-    ],
   },
 ];
 

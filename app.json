@@ -34,11 +34,25 @@
           "image": "./assets/images/LOGO.png",
           "imageWidth": 180
         }
+      ],
+      "@react-native-google-signin/google-signin",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-2856962584070142~4632951558",
+          "iosAppId": "ca-app-pub-2856962584070142~4632951558"
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ede9d6b8-7b49-41fb-9864-88e740f4a4f0"
+      }
     }
   }
 }

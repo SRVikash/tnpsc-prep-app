@@ -6,19 +6,45 @@ import {
   ScrollView,
   Dimensions,
   Image,
+  TextInput,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { ThemedText } from "../themed-text";
 import { ThemedView } from "../themed-view";
 import { useApp } from "@/hooks/AppContext";
+import { CustomIcon } from "../ui/CustomIcon";
 import { useTheme } from "@/hooks/use-theme";
 import { Spacing } from "@/constants/theme";
+import { auth, db } from "@/firebaseConfig";
+import { doc, getDoc } from "firebase/firestore";
 
 export default function OnboardingView() {
-  const { completeOnboarding, language, setLanguage, themeMode, setThemeMode } =
-    useApp();
+  const { 
+    completeOnboarding, 
+    language, 
+    setLanguage, 
+    themeMode, 
+    setThemeMode,
+    signUpWithEmail,
+    signInWithEmail,
+    showToast
+  } = useApp();
   const theme = useTheme();
 
-  const [step, setStep] = useState<"welcome" | "setup">("welcome");
+  const [step, setStep] = useState<"welcome" | "auth" | "setup" | "profile-setup">("welcome");
+  const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
+  
+  // Fields for auth step
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+
   const [localExam, setLocalExam] = useState("TNPSC Group 4");
   const [localGoal, setLocalGoal] = useState(25);
 
@@ -32,6 +58,106 @@ export default function OnboardingView() {
     { label: "25 கேள்விகள் / நாள் (Regular)", val: 25 },
     { label: "50 கேள்விகள் / நாள் (Challenger)", val: 50 },
   ];
+
+  // Performs actual Google Auth with Firebase
+  const handleGoogleSignIn = async () => {
+    setIsGoogleLoading(true);
+    try {
+      const { signInWithGoogle } = await import("@/firebaseConfig");
+      const userCredential = await signInWithGoogle();
+      const user = userCredential.user;
+      
+      setEmail(user.email || "");
+      setName(user.displayName || "");
+      setPhone(user.phoneNumber || "");
+      
+      // Check if profile exists in Firestore
+      const userDocRef = doc(db, "users", user.uid);
+      const userDoc = await getDoc(userDocRef);
+      
+      if (userDoc.exists()) {
+        const data = userDoc.data();
+        await completeOnboarding(
+          data.selectedExam || "TNPSC Group 4",
+          data.dailyGoal || 25,
+          data.name || user.displayName || "",
+          data.phone || user.phoneNumber || ""
+        );
+      } else {
+        // Go to setup screen to get phone number, exam selection, etc.
+        setStep("profile-setup");
+      }
+    } catch (err: any) {
+      if (err.code !== 'SIGN_IN_CANCELLED') {
+        showToast(
+          err.message || (language === "ta" ? "கூகுள் மூலம் உள்நுழைய முடியவில்லை." : "Could not sign in with Google."),
+          "error"
+        );
+      }
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const handleAuthAction = async () => {
+    if (!email || !password) {
+      showToast(
+        language === "ta" ? "மின்னஞ்சல் மற்றும் கடவுச்சொல்லை உள்ளிடவும்." : "Please enter email and password.",
+        "error"
+      );
+      return;
+    }
+    if (authMode === "signup" && (!name || !phone)) {
+      showToast(
+        language === "ta" ? "தயவுசெய்து உங்கள் பெயர் மற்றும் தொலைபேசி எண்ணை உள்ளிடவும்." : "Please enter your name and phone number.",
+        "error"
+      );
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      if (authMode === "signup") {
+        await signUpWithEmail(email, password);
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          try {
+            const { updateProfile } = await import("firebase/auth");
+            await updateProfile(currentUser, { displayName: name });
+          } catch (profileErr) {
+            console.log("Could not update profile display name:", profileErr);
+          }
+        }
+        await completeOnboarding(localExam, localGoal, name, phone);
+      } else {
+        await signInWithEmail(email, password);
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          const userDocRef = doc(db, "users", currentUser.uid);
+          const userDoc = await getDoc(userDocRef);
+          if (userDoc.exists()) {
+            const data = userDoc.data();
+            await completeOnboarding(
+              data.selectedExam || localExam,
+              data.dailyGoal || localGoal,
+              data.name || name || currentUser.displayName || "",
+              data.phone || phone || ""
+            );
+          } else {
+            setStep("profile-setup");
+          }
+        }
+      }
+    } catch (err: any) {
+      showToast(
+        err.message || (language === "ta" ? "அங்கீகாரப் பிழை." : "Authentication failed."),
+        "error"
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
 
   if (step === "welcome") {
     return (
@@ -111,6 +237,342 @@ export default function OnboardingView() {
     );
   }
 
+  if (step === "auth") {
+    return (
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          style={{ backgroundColor: theme.background }}
+        >
+          <ThemedView style={styles.content}>
+          <View style={styles.header}>
+            <Image
+              source={require("@/assets/images/LOGO.png")}
+              style={[styles.logoImage, { width: 140, height: 140, marginBottom: 8 }]}
+              resizeMode="contain"
+            />
+            <ThemedText style={[styles.brandTitle, { fontSize: 24, fontWeight: "800", color: theme.primary }]}>
+              {authMode === "signup" 
+                ? (language === "ta" ? "புதிய கணக்கு" : "Create Account")
+                : (language === "ta" ? "உள்நுழைக" : "Sign In")}
+            </ThemedText>
+            <ThemedText style={styles.subtitle} themeColor="textSecondary">
+              {language === "ta" 
+                ? "வழிகாட்டுதலுடன் தேர்வுக்குத் தயாராகுங்கள்" 
+                : "Prepare for your exams with expert guidance"}
+            </ThemedText>
+          </View>
+
+          {/* Social Sign In Button */}
+          <Pressable
+            onPress={handleGoogleSignIn}
+            disabled={isGoogleLoading || isLoading}
+            style={[
+              styles.googleBtn,
+              { 
+                borderColor: theme.backgroundSelected,
+                backgroundColor: theme.backgroundElement
+              }
+            ]}
+          >
+            {isGoogleLoading ? (
+              <ActivityIndicator color={theme.primary} />
+            ) : (
+              <>
+                <CustomIcon 
+                  name="google" 
+                  size={20} 
+                  color="#EA4335"
+                  style={styles.googleIcon}
+                />
+                <ThemedText style={styles.googleBtnText}>
+                  {language === "ta" ? "Google மூலம் உள்நுழைக" : "Sign in with Google"}
+                </ThemedText>
+              </>
+            )}
+          </Pressable>
+
+          <View style={styles.dividerRow}>
+            <View style={[styles.dividerLine, { backgroundColor: theme.backgroundSelected }]} />
+            <ThemedText style={styles.dividerText} themeColor="textSecondary">
+              {language === "ta" ? "அல்லது" : "OR"}
+            </ThemedText>
+            <View style={[styles.dividerLine, { backgroundColor: theme.backgroundSelected }]} />
+          </View>
+
+          <ThemedView type="backgroundElement" style={styles.card}>
+            {authMode === "signup" && (
+              <>
+                <View style={[styles.inputWrapper, { borderColor: theme.backgroundSelected }]}>
+                  <CustomIcon name="profile" size={18} color={theme.textSecondary} style={styles.inputIcon} />
+                  <TextInput
+                    placeholder={language === "ta" ? "முழு பெயர்" : "Full Name"}
+                    value={name}
+                    onChangeText={setName}
+                    style={[styles.styledInput, { color: theme.text }]}
+                    placeholderTextColor={theme.textSecondary}
+                  />
+                </View>
+
+                <View style={[styles.inputWrapper, { borderColor: theme.backgroundSelected }]}>
+                  <CustomIcon name="phone" size={18} color={theme.textSecondary} style={styles.inputIcon} />
+                  <TextInput
+                    placeholder={language === "ta" ? "தொலைபேசி எண்" : "Phone Number"}
+                    value={phone}
+                    onChangeText={setPhone}
+                    style={[styles.styledInput, { color: theme.text }]}
+                    placeholderTextColor={theme.textSecondary}
+                    keyboardType="phone-pad"
+                  />
+                </View>
+              </>
+            )}
+
+            <View style={[styles.inputWrapper, { borderColor: theme.backgroundSelected }]}>
+              <CustomIcon name="mail" size={18} color={theme.textSecondary} style={styles.inputIcon} />
+              <TextInput
+                placeholder={language === "ta" ? "மின்னஞ்சல் முகவரி" : "Email Address"}
+                value={email}
+                onChangeText={setEmail}
+                style={[styles.styledInput, { color: theme.text }]}
+                placeholderTextColor={theme.textSecondary}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+            </View>
+
+            <View style={[styles.inputWrapper, { borderColor: theme.backgroundSelected }]}>
+              <CustomIcon name="lock" size={18} color={theme.textSecondary} style={styles.inputIcon} />
+              <TextInput
+                placeholder={language === "ta" ? "கடவுச்சொல்" : "Password"}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                style={[styles.styledInput, { color: theme.text }]}
+                placeholderTextColor={theme.textSecondary}
+                autoCapitalize="none"
+              />
+            </View>
+
+            <Pressable
+              onPress={handleAuthAction}
+              disabled={isLoading || isGoogleLoading}
+              style={[styles.primaryBtn, { backgroundColor: theme.primary, marginTop: Spacing.two }]}
+            >
+              {isLoading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <ThemedText style={styles.primaryBtnText}>
+                  {authMode === "signup"
+                    ? (language === "ta" ? "கணக்கை உருவாக்கு & தொடர்" : "Sign Up & Continue")
+                    : (language === "ta" ? "உள்நுழைக & தொடர்" : "Sign In & Continue")}
+                </ThemedText>
+              )}
+            </Pressable>
+
+            <Pressable 
+              onPress={() => setAuthMode(authMode === "signup" ? "login" : "signup")}
+              style={styles.toggleAuthBtn}
+            >
+              <ThemedText style={{ color: theme.primary, fontSize: 14, fontWeight: "600", textAlign: "center" }}>
+                {authMode === "signup"
+                  ? (language === "ta" ? "ஏற்கனவே கணக்கு உள்ளதா? உள்நுழைக" : "Already have an account? Sign In")
+                  : (language === "ta" ? "புதிய கணக்கு தேவையா? பதிவு செய்க" : "Need a new account? Sign Up")}
+              </ThemedText>
+            </Pressable>
+          </ThemedView>
+
+          <Pressable 
+            onPress={() => completeOnboarding(localExam, localGoal)} 
+            style={styles.skipBtn}
+          >
+            <ThemedText style={[styles.skipBtnText, { color: theme.textSecondary }]}>
+              {language === "ta" ? "இப்போதைக்குத் தவிர்க்கவும்" : "Skip for now"}
+            </ThemedText>
+          </Pressable>
+        </ThemedView>
+      </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  if (step === "profile-setup") {
+    return (
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          style={{ backgroundColor: theme.background }}
+        >
+          <ThemedView style={styles.content}>
+          <View style={styles.header}>
+            <Image
+              source={require("@/assets/images/LOGO.png")}
+              style={[styles.logoImage, { width: 140, height: 140, marginBottom: 8 }]}
+              resizeMode="contain"
+            />
+            <ThemedText style={[styles.brandTitle, { fontSize: 24, fontWeight: "800", color: theme.primary }]}>
+              {language === "ta" ? "விவரங்களை நிறைவு செய்க" : "Complete Profile"}
+            </ThemedText>
+            <ThemedText style={styles.subtitle} themeColor="textSecondary">
+              {language === "ta"
+                ? "தயாரிப்பைத் தொடங்க ஒரு சில விவரங்கள்"
+                : "Just a few more details to start your preparation"}
+            </ThemedText>
+          </View>
+
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText style={styles.cardHeader}>
+              {language === "ta" ? "தனிப்பட்ட விவரங்கள்" : "Personal Details"}
+            </ThemedText>
+            
+            <View style={[styles.inputWrapper, { borderColor: theme.backgroundSelected }]}>
+              <CustomIcon name="profile" size={18} color={theme.textSecondary} style={styles.inputIcon} />
+              <TextInput
+                placeholder={language === "ta" ? "முழு பெயர்" : "Full Name"}
+                value={name}
+                onChangeText={setName}
+                style={[styles.styledInput, { color: theme.text }]}
+                placeholderTextColor={theme.textSecondary}
+              />
+            </View>
+
+            <View style={[styles.inputWrapper, { borderColor: theme.backgroundSelected }]}>
+              <CustomIcon name="phone" size={18} color={theme.textSecondary} style={styles.inputIcon} />
+              <TextInput
+                placeholder={language === "ta" ? "தொலைபேசி எண்" : "Phone Number"}
+                value={phone}
+                onChangeText={setPhone}
+                style={[styles.styledInput, { color: theme.text }]}
+                placeholderTextColor={theme.textSecondary}
+                keyboardType="phone-pad"
+              />
+            </View>
+          </ThemedView>
+
+          {/* Exam Selection Card */}
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText style={styles.cardHeader}>
+              {language === "ta" ? "தேர்வைத் தேர்ந்தெடுக்கவும்" : "Select Target Exam"}
+            </ThemedText>
+            {exams.map((exam) => (
+              <Pressable
+                key={exam}
+                onPress={() => setLocalExam(exam)}
+                style={[
+                  styles.optionBtn,
+                  {
+                    borderColor:
+                      localExam === exam ? theme.primary : theme.backgroundSelected,
+                    backgroundColor:
+                      localExam === exam ? `${theme.primary}10` : "transparent",
+                    marginBottom: 8,
+                  },
+                ]}
+              >
+                <ThemedText
+                  style={[
+                    styles.optionText,
+                    {
+                      color: localExam === exam ? theme.primary : theme.text,
+                      fontWeight: localExam === exam ? "700" : "500",
+                    },
+                  ]}
+                >
+                  {exam}
+                </ThemedText>
+                {localExam === exam && (
+                  <View
+                    style={[styles.radioDot, { backgroundColor: theme.primary }]}
+                  />
+                )}
+              </Pressable>
+            ))}
+          </ThemedView>
+
+          {/* Daily Goal Card */}
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText style={styles.cardHeader}>
+              {language === "ta" ? "தினசரி இலக்கு" : "Daily Goal"}
+            </ThemedText>
+            {goals.map((g) => (
+              <Pressable
+                key={g.val}
+                onPress={() => setLocalGoal(g.val)}
+                style={[
+                  styles.optionBtn,
+                  {
+                    borderColor:
+                      localGoal === g.val ? theme.primary : theme.backgroundSelected,
+                    backgroundColor:
+                      localGoal === g.val ? `${theme.primary}10` : "transparent",
+                    marginBottom: 8,
+                  },
+                ]}
+              >
+                <ThemedText
+                  style={[
+                    styles.optionText,
+                    {
+                      color: localGoal === g.val ? theme.primary : theme.text,
+                      fontWeight: localGoal === g.val ? "700" : "500",
+                    },
+                  ]}
+                >
+                  {g.label}
+                </ThemedText>
+                {localGoal === g.val && (
+                  <View
+                    style={[styles.radioDot, { backgroundColor: theme.primary }]}
+                  />
+                )}
+              </Pressable>
+            ))}
+          </ThemedView>
+
+          <Pressable
+            disabled={isLoading}
+            style={[styles.primaryBtn, { backgroundColor: theme.primary, marginTop: Spacing.two }]}
+            onPress={() => {
+              if (!name || !phone) {
+                showToast(
+                  language === "ta" ? "தயவுசெய்து உங்கள் பெயர் மற்றும் தொலைபேசி எண்ணை உள்ளிடவும்." : "Please enter your name and phone number.",
+                  "error"
+                );
+                return;
+              }
+              setIsLoading(true);
+              completeOnboarding(localExam, localGoal, name, phone)
+                .catch((err) => {
+                  showToast(
+                    err.message || "Could not save profile.",
+                    "error"
+                  );
+                })
+                .finally(() => {
+                  setIsLoading(false);
+                });
+            }}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <ThemedText style={styles.primaryBtnText}>
+                {language === "ta" ? "அமைப்பை முடித்துத் தொடங்கு" : "Finish Setup & Start"}
+              </ThemedText>
+            )}
+          </Pressable>
+        </ThemedView>
+      </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
   return (
     <ScrollView
       contentContainerStyle={styles.container}
@@ -126,20 +588,14 @@ export default function OnboardingView() {
           <ThemedText style={styles.subtitle} themeColor="textSecondary">
             {language === "ta"
               ? "TNPSC தேர்வுகளுக்கான சிறந்த பயிற்சி தளம்"
-              : language === "en"
-                ? "The best preparation platform for TNPSC exams"
-                : "TNPSC தேர்வுகளுக்கான சிறந்த பயிற்சி தளம் / The best preparation platform for TNPSC exams"}
+              : "The best preparation platform for TNPSC exams"}
           </ThemedText>
         </View>
 
         {/* Language Selection Card */}
         <ThemedView type="backgroundElement" style={styles.card}>
           <ThemedText style={styles.cardHeader}>
-            {language === "ta"
-              ? "மொழியைத் தேர்ந்தெடுக்கவும்"
-              : language === "en"
-                ? "Select Language"
-                : "Select Language (மொழியைத் தேர்ந்தெடுக்கவும்)"}
+            {language === "ta" ? "மொழியைத் தேர்ந்தெடுக்கவும்" : "Select Language"}
           </ThemedText>
 
           <Pressable
@@ -202,39 +658,6 @@ export default function OnboardingView() {
             )}
           </Pressable>
 
-          <Pressable
-            onPress={() => setLanguage("bilingual")}
-            style={[
-              styles.optionBtn,
-              {
-                borderColor:
-                  language === "bilingual"
-                    ? theme.primary
-                    : theme.backgroundSelected,
-                backgroundColor:
-                  language === "bilingual"
-                    ? `${theme.primary}10`
-                    : "transparent",
-              },
-            ]}
-          >
-            <ThemedText
-              style={[
-                styles.optionText,
-                {
-                  color: language === "bilingual" ? theme.primary : theme.text,
-                  fontWeight: language === "bilingual" ? "700" : "500",
-                },
-              ]}
-            >
-              Bilingual / இருமொழி (English & தமிழ்)
-            </ThemedText>
-            {language === "bilingual" && (
-              <View
-                style={[styles.radioDot, { backgroundColor: theme.primary }]}
-              />
-            )}
-          </Pressable>
         </ThemedView>
 
         {/* Theme Selection Card */}
@@ -324,24 +747,22 @@ export default function OnboardingView() {
 
         {/* CTA Button */}
         <Pressable
-          onPress={() => completeOnboarding("TNPSC Group 4", 25)}
+          onPress={() => setStep("auth")}
           style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
         >
           <ThemedText style={styles.primaryBtnText}>
             {language === "ta"
-              ? "பயிற்சியைத் தொடங்கு"
+              ? "தொடரவும்"
               : language === "en"
-                ? "Start Learning"
-                : "பயிற்சியைத் தொடங்கு / Start Learning"}
+                ? "Continue"
+                : "தொடரவும் / Continue"}
           </ThemedText>
         </Pressable>
 
         <ThemedText style={styles.footerText} themeColor="textSecondary">
           {language === "ta"
             ? "அனைத்து பாடங்கள் மற்றும் வினாக்கள் தமிழ் வழியில் உள்ளன"
-            : language === "en"
-              ? "All study materials and questions are available in English"
-              : "All study materials and questions are available in both Tamil & English / அனைத்து பாடங்கள் மற்றும் வினாக்கள் தமிழ் & ஆங்கில வழியில் உள்ளன"}
+            : "All study materials and questions are available in English"}
         </ThemedText>
       </ThemedView>
     </ScrollView>
@@ -454,5 +875,70 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 12,
     marginTop: Spacing.one,
+  },
+  googleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1.5,
+    minHeight: 52,
+    gap: Spacing.two,
+  },
+  googleIcon: {
+    width: 20,
+    height: 20,
+  },
+  googleBtnText: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: Spacing.one,
+    gap: Spacing.two,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderRadius: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    marginBottom: Spacing.two,
+    height: 52,
+  },
+  inputIcon: {
+    marginRight: Spacing.two,
+  },
+  styledInput: {
+    flex: 1,
+    height: "100%",
+    fontSize: 15,
+    paddingVertical: 0,
+  },
+  toggleAuthBtn: {
+    marginTop: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  skipBtn: {
+    alignItems: "center",
+    paddingVertical: Spacing.two,
+    marginTop: Spacing.one,
+  },
+  skipBtnText: {
+    fontSize: 14,
+    fontWeight: "600",
+    textDecorationLine: "underline",
   },
 });

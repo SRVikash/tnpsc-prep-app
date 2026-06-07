@@ -3,6 +3,8 @@ import { StyleSheet, View, Pressable, Platform } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppProvider, useApp } from '@/hooks/AppContext';
+import { Toast } from '@/components/ui/Toast';
+import { AuthModal } from '@/components/ui/AuthModal';
 import { useTheme } from '@/hooks/use-theme';
 import { Colors, Spacing } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +23,7 @@ import QuestionView from '@/components/screens/QuestionView';
 import ReviewView from '@/components/screens/ReviewView';
 import DailyChallengeView from '@/components/screens/DailyChallengeView';
 import MockTestView from '@/components/screens/MockTestView';
+import CurrentAffairsView from '@/components/screens/CurrentAffairsView';
 
 function AppContent() {
   const {
@@ -29,6 +32,9 @@ function AppContent() {
     setCurrentTab,
     currentSubView,
     setCurrentSubView,
+    user,
+    language,
+    setIsAuthModalOpen,
   } = useApp();
 
   const theme = useTheme();
@@ -37,6 +43,7 @@ function AppContent() {
   if (!onboardingCompleted) {
     return (
       <SafeAreaView style={[styles.mainContainer, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+        <Toast />
         <OnboardingView />
       </SafeAreaView>
     );
@@ -57,6 +64,9 @@ function AppContent() {
         break;
       case 'mock-test':
         content = <MockTestView />;
+        break;
+      case 'current-affairs':
+        content = <CurrentAffairsView />;
         break;
       default:
         content = <HomeView />;
@@ -95,6 +105,23 @@ function AppContent() {
 
   return (
     <SafeAreaView style={[styles.mainContainer, { backgroundColor: theme.background }]} edges={['top', 'left', 'right', 'bottom']}>
+      <Toast />
+      <AuthModal />
+
+      {/* Guest Warning Banner */}
+      {!user && (
+        <Pressable 
+          onPress={() => setIsAuthModalOpen(true)}
+          style={styles.guestBanner}
+        >
+          <ThemedText style={styles.guestBannerText}>
+            {language === 'ta' 
+              ? '⚠️ விருந்தினர் கணக்கு: விவரங்களைச் சேமிக்க இங்கே உள்நுழையவும்!' 
+              : '⚠️ Guest Account: Tap here to Sign In and save progress!'}
+          </ThemedText>
+        </Pressable>
+      )}
+
       {/* Active Screen Area */}
       <View style={styles.contentArea}>
         {content}
@@ -129,7 +156,7 @@ function AppContent() {
                       fontWeight: isSelected ? '700' : '500',
                     },
                   ]}>
-                  {tab.labelTa}
+                  {language === 'ta' ? tab.labelTa : tab.labelEn}
                 </ThemedText>
               </Pressable>
             );
@@ -191,6 +218,19 @@ const styles = StyleSheet.create({
   },
   navLabel: {
     fontSize: 11,
+    textAlign: 'center',
+  },
+  guestBanner: {
+    backgroundColor: '#EF4444',
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.four,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestBannerText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
     textAlign: 'center',
   },
 });
