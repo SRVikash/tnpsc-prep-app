@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { Question, QUESTIONS } from '@/constants/mockData';
+import { auth } from '@/firebaseConfig';
+import { User, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 
 export type TabName = 'home' | 'quiz' | 'study' | 'progress' | 'profile';
 export type SubViewName = 'question' | 'review' | 'daily-challenge' | 'mock-test';
@@ -18,8 +20,18 @@ interface AppContextType {
   setSelectedExam: (exam: string) => void;
   dailyGoal: number;
   setDailyGoal: (goal: number) => void;
-  language: 'ta' | 'en';
+  language: 'ta' | 'en' | 'bilingual';
+  setLanguage: (lang: 'ta' | 'en' | 'bilingual') => void;
   toggleLanguage: () => void;
+  themeMode: 'light' | 'dark';
+  setThemeMode: (mode: 'light' | 'dark') => void;
+
+  // Firebase Auth
+  user: User | null;
+  authLoading: boolean;
+  signInWithEmail: (email: string, pass: string) => Promise<void>;
+  signUpWithEmail: (email: string, pass: string) => Promise<void>;
+  signOutUser: () => Promise<void>;
 
   // Stats & Progress
   streak: number;
@@ -55,11 +67,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currentTab, setCurrentTab] = useState<TabName>('home');
   const [currentSubView, setCurrentSubView] = useState<SubViewName | null>(null);
 
+  // Firebase Auth State
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthLoading(false);
+    });
+    return unsubscribe;
+  }, []);
+
+  const signInWithEmail = async (email: string, pass: string) => {
+    await signInWithEmailAndPassword(auth, email, pass);
+  };
+
+  const signUpWithEmail = async (email: string, pass: string) => {
+    await createUserWithEmailAndPassword(auth, email, pass);
+  };
+
+  const signOutUser = async () => {
+    await signOut(auth);
+  };
+
   // Onboarding
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(false);
-  const [selectedExam, setSelectedExamState] = useState<string>('TNPSC Group 4');
-  const [dailyGoal, setDailyGoalState] = useState<number>(10);
-  const [language, setLanguage] = useState<'ta' | 'en'>('ta'); // Default to Tamil
+  const [selectedExam, setSelectedExam] = useState<string>('TNPSC Group 4');
+  const [dailyGoal, setDailyGoal] = useState<number>(10);
+  const [language, setLanguage] = useState<'ta' | 'en' | 'bilingual'>('en'); // Default to English
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
 
   // Stats
   const [streak, setStreak] = useState<number>(5); // Default start with 5 for high-fidelity engagement UI
@@ -79,7 +116,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Timer effect for active quiz
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: any;
     if (currentSubView === 'question' && activeQuizTimeRemaining > 0) {
       timer = setInterval(() => {
         setActiveQuizTimeRemaining((prev) => {
@@ -96,23 +133,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [currentSubView, activeQuizTimeRemaining]);
 
   const completeOnboarding = (exam: string, goal: number) => {
-    setSelectedExamState(exam);
-    setDailyGoalState(goal);
+    setSelectedExam(exam);
+    setDailyGoal(goal);
     setOnboardingCompleted(true);
     setCurrentTab('home');
     setCurrentSubView(null);
   };
 
-  const setSelectedExam = (exam: string) => {
-    setSelectedExamState(exam);
-  };
-
-  const setDailyGoal = (goal: number) => {
-    setDailyGoalState(goal);
-  };
-
   const toggleLanguage = () => {
-    setLanguage((prev) => (prev === 'ta' ? 'en' : 'ta'));
+    setLanguage((prev) => {
+      if (prev === 'bilingual') return 'ta';
+      if (prev === 'ta') return 'en';
+      return 'bilingual';
+    });
   };
 
   const incrementStreak = () => {
@@ -218,43 +251,76 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const accuracy = totalSolvedCount > 0 ? Math.round((correctCount / totalSolvedCount) * 100) : 0;
 
+  const contextValue = useMemo(() => ({
+    currentTab,
+    setCurrentTab,
+    currentSubView,
+    setCurrentSubView,
+    onboardingCompleted,
+    completeOnboarding,
+    selectedExam,
+    setSelectedExam,
+    dailyGoal,
+    setDailyGoal,
+    language,
+    setLanguage,
+    toggleLanguage,
+    streak,
+    incrementStreak,
+    todaySolvedCount,
+    totalSolvedCount,
+    accuracy,
+    bookmarkedQuestionIds,
+    toggleBookmark,
+    isBookmarked,
+    activeQuizQuestions,
+    activeQuizAnswers,
+    activeQuizCurrentIndex,
+    activeQuizTimeRemaining,
+    activeQuizScore,
+    isChallengeMode,
+    activeMockTestId,
+    startQuiz,
+    selectQuizOption,
+    nextQuestion,
+    prevQuestion,
+    submitQuiz,
+    quitQuiz,
+    themeMode,
+    setThemeMode,
+    user,
+    authLoading,
+    signInWithEmail,
+    signUpWithEmail,
+    signOutUser,
+  }), [
+    currentTab,
+    currentSubView,
+    onboardingCompleted,
+    selectedExam,
+    dailyGoal,
+    language,
+    setLanguage,
+    streak,
+    todaySolvedCount,
+    totalSolvedCount,
+    accuracy,
+    bookmarkedQuestionIds,
+    activeQuizQuestions,
+    activeQuizAnswers,
+    activeQuizCurrentIndex,
+    activeQuizTimeRemaining,
+    activeQuizScore,
+    isChallengeMode,
+    activeMockTestId,
+    themeMode,
+    setThemeMode,
+    user,
+    authLoading,
+  ]);
+
   return (
-    <AppContext.Provider
-      value={{
-        currentTab,
-        setCurrentTab,
-        currentSubView,
-        setCurrentSubView,
-        onboardingCompleted,
-        completeOnboarding,
-        selectedExam,
-        setSelectedExam,
-        dailyGoal,
-        setDailyGoal,
-        language,
-        toggleLanguage,
-        streak,
-        incrementStreak,
-        todaySolvedCount,
-        totalSolvedCount,
-        accuracy,
-        bookmarkedQuestionIds,
-        toggleBookmark,
-        isBookmarked,
-        activeQuizQuestions,
-        activeQuizAnswers,
-        activeQuizCurrentIndex,
-        activeQuizTimeRemaining,
-        activeQuizScore,
-        isChallengeMode,
-        activeMockTestId,
-        startQuiz,
-        selectQuizOption,
-        nextQuestion,
-        prevQuestion,
-        submitQuiz,
-        quitQuiz,
-      }}>
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

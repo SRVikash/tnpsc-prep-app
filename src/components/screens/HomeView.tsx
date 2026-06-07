@@ -48,7 +48,7 @@ export default function HomeView() {
       <View style={styles.header}>
         <View>
           <ThemedText style={styles.welcomeText}>
-            {language === 'ta' ? 'வணக்கம்! 👋' : 'Hello! 👋'}
+            {language === 'ta' ? 'வணக்கம்! 👋' : language === 'en' ? 'Hello! 👋' : 'வணக்கம் / Hello! 👋'}
           </ThemedText>
           <ThemedText style={styles.examText} themeColor="textSecondary">
             {selectedExam} Aspirant
@@ -59,7 +59,7 @@ export default function HomeView() {
           onPress={toggleLanguage}
           style={[styles.langBtn, { borderColor: theme.primary, backgroundColor: `${theme.primary}10` }]}>
           <ThemedText style={[styles.langBtnText, { color: theme.primary }]}>
-            {language === 'ta' ? 'English' : 'தமிழ்'}
+            {language === 'ta' ? 'தமிழ்' : language === 'en' ? 'English' : 'Bilingual / இருமொழி'}
           </ThemedText>
         </Pressable>
       </View>
@@ -68,12 +68,14 @@ export default function HomeView() {
       <ThemedView type="primary" style={[styles.motivationalCard, { backgroundColor: theme.primary }]}>
         <View style={styles.motivationalContent}>
           <ThemedText style={styles.motivationalTitle}>
-            {language === 'ta' ? 'முயற்சி திருவினையாக்கும்!' : 'Effort yields success!'}
+            {language === 'ta' ? 'முயற்சி திருவினையாக்கும்!' : language === 'en' ? 'Effort yields success!' : 'முயற்சி திருவினையாக்கும்! / Effort yields success!'}
           </ThemedText>
           <ThemedText style={styles.motivationalSubtitle}>
             {language === 'ta'
               ? 'உங்கள் அரசு அதிகாரி கனவை நனவாக்க தினமும் பயிற்சி செய்யுங்கள்.'
-              : 'Practice daily to achieve your dream of becoming a government officer.'}
+              : language === 'en'
+              ? 'Practice daily to achieve your dream of becoming a government officer.'
+              : 'உங்கள் அரசு அதிகாரி கனவை நனவாக்க தினமும் பயிற்சி செய்யுங்கள். / Practice daily to achieve your dream of becoming a government officer.'}
           </ThemedText>
         </View>
         <CustomIcon name="trophy" size={48} style={styles.motivationalIcon} />
@@ -84,18 +86,24 @@ export default function HomeView() {
         <ThemedView type="backgroundElement" style={styles.statCard}>
           <View style={styles.statHeader}>
             <CustomIcon name="flame" size={24} color={theme.warning} />
-            <ThemedText style={styles.statTitle}>{language === 'ta' ? 'தொடர் நாள்' : 'Streak'}</ThemedText>
+            <ThemedText style={styles.statTitle}>
+              {language === 'ta' ? 'தொடர் நாள்' : language === 'en' ? 'Streak' : 'Streak / தொடர் நாள்'}
+            </ThemedText>
           </View>
-          <ThemedText style={styles.statValue}>{streak} {language === 'ta' ? 'நாட்கள்' : 'Days'}</ThemedText>
+          <ThemedText style={styles.statValue}>
+            {streak} {language === 'ta' ? 'நாட்கள்' : language === 'en' ? 'Days' : 'Days / நாட்கள்'}
+          </ThemedText>
           <ThemedText style={styles.statSubText} themeColor="textSecondary">
-            {language === 'ta' ? 'தினமும் படித்து கோப்பையை வெல்!' : 'Keep it up! Keep learning.'}
+            {language === 'ta' ? 'தினமும் படித்து கோப்பையை வெல்!' : language === 'en' ? 'Keep it up! Keep learning.' : 'தினமும் படித்து கோப்பையை வெல்! / Keep it up! Keep learning.'}
           </ThemedText>
         </ThemedView>
 
         <ThemedView type="backgroundElement" style={styles.statCard}>
           <View style={styles.statHeader}>
             <CustomIcon name="progress" size={24} color={theme.secondary} />
-            <ThemedText style={styles.statTitle}>{language === 'ta' ? 'இன்றைய இலக்கு' : 'Today\'s Goal'}</ThemedText>
+            <ThemedText style={styles.statTitle}>
+              {language === 'ta' ? 'இன்றைய இலக்கு' : language === 'en' ? "Today's Goal" : "Today's Goal / இன்றைய இலக்கு"}
+            </ThemedText>
           </View>
           <ThemedText style={styles.statValue}>
             {todaySolvedCount}/{dailyGoal}
@@ -117,10 +125,10 @@ export default function HomeView() {
           <CustomIcon name="star" size={24} color="#FFF" />
           <View style={styles.ctaTextContainer}>
             <ThemedText style={styles.ctaMainText}>
-              {language === 'ta' ? 'தினசரி தேர்வு (Daily Quiz)' : 'Start Daily Quiz'}
+              {language === 'ta' ? 'தினசரி தேர்வு' : language === 'en' ? 'Start Daily Quiz' : 'Start Daily Quiz / தினசரி தேர்வு'}
             </ThemedText>
             <ThemedText style={styles.ctaSubText}>
-              {language === 'ta' ? 'இன்றைய 10 முக்கிய வினாக்கள்' : 'Today\'s 10 important questions'}
+              {language === 'ta' ? 'இன்றைய 10 முக்கிய வினாக்கள்' : language === 'en' ? "Today's 10 important questions" : "Today's 10 important questions / இன்றைய 10 முக்கிய வினாக்கள்"}
             </ThemedText>
           </View>
           <CustomIcon name="arrow" size={20} color="#FFF" />
@@ -132,10 +140,10 @@ export default function HomeView() {
           <CustomIcon name="book" size={24} color={theme.primary} />
           <View style={styles.ctaTextContainer}>
             <ThemedText style={[styles.ctaMainTextNative, { color: theme.primary }]}>
-              {language === 'ta' ? 'பயிற்சியைத் தொடர்' : 'Continue Learning'}
+              {language === 'ta' ? 'பயிற்சியைத் தொடர்' : language === 'en' ? 'Continue Learning' : 'Continue Learning / பயிற்சியைத் தொடர்'}
             </ThemedText>
             <ThemedText style={[styles.ctaSubTextNative, { color: theme.textSecondary }]}>
-              {language === 'ta' ? 'பாடவாரியாக வினாக்கள்' : 'Subject-wise quiz prep'}
+              {language === 'ta' ? 'பாடவாரியாக வினாக்கள்' : language === 'en' ? 'Subject-wise quiz prep' : 'Subject-wise quiz prep / பாடவாரியாக வினாக்கள்'}
             </ThemedText>
           </View>
           <CustomIcon name="chevron.right" size={16} color={theme.primary} />
@@ -145,7 +153,7 @@ export default function HomeView() {
       {/* Quick Access Section */}
       <View style={styles.quickAccessSection}>
         <ThemedText style={styles.sectionTitle}>
-          {language === 'ta' ? 'விரைவு அணுகல்' : 'Quick Access'}
+          {language === 'ta' ? 'விரைவு அணுகல்' : language === 'en' ? 'Quick Access' : 'Quick Access / விரைவு அணுகல்'}
         </ThemedText>
 
         <View style={styles.grid}>
@@ -154,7 +162,7 @@ export default function HomeView() {
             style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
             <CustomIcon name="badge" size={32} />
             <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'மாதிரித் தேர்வு' : 'Mock Test'}
+              {language === 'ta' ? 'மாதிரித் தேர்வு' : language === 'en' ? 'Mock Test' : 'Mock Test / மாதிரித் தேர்வு'}
             </ThemedText>
           </Pressable>
 
@@ -163,7 +171,7 @@ export default function HomeView() {
             style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
             <CustomIcon name="newspaper" size={32} />
             <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'நடப்பு நிகழ்வுகள்' : 'Current Affairs'}
+              {language === 'ta' ? 'நடப்பு நிகழ்வுகள்' : language === 'en' ? 'Current Affairs' : 'Current Affairs / நடப்பு நிகழ்வுகள்'}
             </ThemedText>
           </Pressable>
 
@@ -172,7 +180,7 @@ export default function HomeView() {
             style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
             <CustomIcon name="bookmark.fill" size={32} />
             <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'சேமித்தவை' : 'Bookmarks'}
+              {language === 'ta' ? 'சேமித்தவை' : language === 'en' ? 'Bookmarks' : 'Bookmarks / சேமித்தவை'}
             </ThemedText>
           </Pressable>
 
@@ -181,7 +189,7 @@ export default function HomeView() {
             style={({ pressed }) => [styles.gridCard, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
             <CustomIcon name="building.columns" size={32} />
             <ThemedText style={styles.gridCardText}>
-              {language === 'ta' ? 'முந்தைய தாள்கள்' : 'PYQ papers'}
+              {language === 'ta' ? 'முந்தைய தாள்கள்' : language === 'en' ? 'PYQ papers' : 'PYQ papers / முந்தைய தாள்கள்'}
             </ThemedText>
           </Pressable>
         </View>

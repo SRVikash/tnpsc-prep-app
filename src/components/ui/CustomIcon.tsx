@@ -25,6 +25,7 @@ export type IconName =
   | 'settings'
   | 'feedback'
   | 'rate'
+  | 'quit'
   | 'chevron.right';
 
 interface CustomIconProps {
@@ -58,6 +59,7 @@ const ICON_MAP: Record<IconName, string> = {
   settings: '⚙️',
   feedback: '💬',
   rate: '🌟',
+  quit: '🚪',
   'chevron.right': '❯',
 };
 

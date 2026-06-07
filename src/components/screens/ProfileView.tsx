@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View, Pressable, ScrollView, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, View, Pressable, ScrollView, Alert, TextInput, ActivityIndicator } from 'react-native';
 import { ThemedText } from '../themed-text';
 import { ThemedView } from '../themed-view';
 import { useApp } from '@/hooks/AppContext';
@@ -8,8 +8,23 @@ import { Spacing } from '@/constants/theme';
 import { CustomIcon } from '../ui/CustomIcon';
 
 export default function ProfileView() {
-  const { language, selectedExam, dailyGoal, setSelectedExam, setDailyGoal } = useApp();
+  const {
+    language,
+    selectedExam,
+    dailyGoal,
+    setSelectedExam,
+    setDailyGoal,
+    user,
+    authLoading,
+    signInWithEmail,
+    signUpWithEmail,
+    signOutUser,
+  } = useApp();
   const theme = useTheme();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoginMode, setIsLoginMode] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const handleAction = (actionName: string) => {
     // Simple prompt notification
@@ -26,6 +41,41 @@ export default function ProfileView() {
     setDailyGoal(nextGoal);
   };
 
+  const handleAuth = async () => {
+    if (!email || !password) {
+      Alert.alert(
+        language === 'ta' ? 'பிழை' : 'Error',
+        language === 'ta' ? 'மின்னஞ்சல் மற்றும் கடவுச்சொல்லை உள்ளிடவும்.' : 'Please enter email and password.'
+      );
+      return;
+    }
+    setLoading(true);
+    try {
+      if (isLoginMode) {
+        await signInWithEmail(email, password);
+      } else {
+        await signUpWithEmail(email, password);
+      }
+      setEmail('');
+      setPassword('');
+    } catch (e: any) {
+      Alert.alert(
+        language === 'ta' ? 'பிழை' : 'Error',
+        e.message || (language === 'ta' ? 'அங்கீகாரப் பிழை.' : 'Authentication error.')
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOutUser();
+    } catch (e: any) {
+      Alert.alert(language === 'ta' ? 'பிழை' : 'Error', e.message);
+    }
+  };
+
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
@@ -35,16 +85,86 @@ export default function ProfileView() {
       </View>
 
       <View style={styles.content}>
-        {/* User Card */}
-        <ThemedView type="backgroundElement" style={styles.userCard}>
-          <View style={styles.avatarCircle}>
-            <ThemedText style={{ fontSize: 32 }}>👤</ThemedText>
+        {authLoading ? (
+          <View style={{ padding: Spacing.four, alignItems: 'center' }}>
+            <ActivityIndicator color={theme.primary} />
           </View>
-          <View style={styles.userInfo}>
-            <ThemedText style={styles.userName}>சரண்யா K.</ThemedText>
-            <ThemedText style={styles.userEmail} themeColor="textSecondary">saranya.k@gmail.com</ThemedText>
-          </View>
-        </ThemedView>
+        ) : !user ? (
+          <ThemedView type="backgroundElement" style={styles.authCard}>
+            <ThemedText style={styles.authTitle}>
+              {isLoginMode
+                ? (language === 'ta' ? 'உள்நுழைக' : 'Sign In')
+                : (language === 'ta' ? 'பதிவு செய்க' : 'Sign Up')}
+            </ThemedText>
+            <ThemedText style={styles.authSubtitle} themeColor="textSecondary">
+              {isLoginMode
+                ? (language === 'ta' ? 'தொடர உங்கள் கணக்கில் உள்நுழையவும்' : 'Sign in to sync your progress')
+                : (language === 'ta' ? 'இலவசமாக புதிய கணக்கை உருவாக்கவும்' : 'Create a new account for free')}
+            </ThemedText>
+
+            <TextInput
+              placeholder={language === 'ta' ? 'மின்னஞ்சல்' : 'Email'}
+              value={email}
+              onChangeText={setEmail}
+              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+              placeholderTextColor={theme.textSecondary}
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+
+            <TextInput
+              placeholder={language === 'ta' ? 'கடவுச்சொல்' : 'Password'}
+              value={password}
+              onChangeText={setPassword}
+              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+              placeholderTextColor={theme.textSecondary}
+              secureTextEntry
+              autoCapitalize="none"
+            />
+
+            <Pressable
+              onPress={handleAuth}
+              disabled={loading}
+              style={[styles.authBtn, { backgroundColor: theme.primary }]}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <ThemedText style={styles.authBtnText}>
+                  {isLoginMode
+                    ? (language === 'ta' ? 'உள்நுழைக' : 'Sign In')
+                    : (language === 'ta' ? 'பதிவு செய்க' : 'Sign Up')}
+                </ThemedText>
+              )}
+            </Pressable>
+
+            <Pressable onPress={() => setIsLoginMode(!isLoginMode)} style={styles.toggleBtn}>
+              <ThemedText style={[styles.toggleBtnText, { color: theme.primary }]}>
+                {isLoginMode
+                  ? (language === 'ta' ? 'புதிய கணக்கு உருவாக்கவா? பதிவு செய்க' : 'Need an account? Sign Up')
+                  : (language === 'ta' ? 'ஏற்கனவே கணக்கு உள்ளதா? உள்நுழைக' : 'Have an account? Sign In')}
+              </ThemedText>
+            </Pressable>
+          </ThemedView>
+        ) : (
+          /* User Card */
+          <ThemedView type="backgroundElement" style={styles.userCard}>
+            <View style={styles.avatarCircle}>
+              <ThemedText style={{ fontSize: 32 }}>👤</ThemedText>
+            </View>
+            <View style={styles.userInfo}>
+              <ThemedText style={styles.userName}>
+                {user.email?.split('@')[0] || (language === 'ta' ? 'பயனர்' : 'User')}
+              </ThemedText>
+              <ThemedText style={styles.userEmail} themeColor="textSecondary">
+                {user.email}
+              </ThemedText>
+            </View>
+            <Pressable onPress={handleSignOut} style={styles.logoutBtn}>
+              <CustomIcon name="quit" size={20} color={theme.danger} />
+            </Pressable>
+          </ThemedView>
+        )}
 
         {/* Premium Banner */}
         <Pressable
@@ -245,5 +365,50 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     flex: 1,
+  },
+  authCard: {
+    borderRadius: Spacing.three,
+    padding: Spacing.four,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.03)',
+    gap: Spacing.three,
+  },
+  authTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  authSubtitle: {
+    fontSize: 13,
+    marginBottom: Spacing.one,
+  },
+  input: {
+    height: 52,
+    borderWidth: 1.5,
+    borderRadius: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    fontSize: 15,
+  },
+  authBtn: {
+    height: 52,
+    borderRadius: Spacing.two,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: Spacing.one,
+  },
+  authBtnText: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  toggleBtn: {
+    alignItems: 'center',
+    paddingVertical: Spacing.one,
+  },
+  toggleBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  logoutBtn: {
+    padding: Spacing.one,
   },
 });

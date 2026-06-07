@@ -64,9 +64,16 @@ export default function ReviewView() {
               </View>
 
               {/* Question Text */}
-              <ThemedText style={styles.questionText}>
-                {language === 'ta' ? q.questionTa : q.questionEn}
-              </ThemedText>
+              {language === 'bilingual' ? (
+                <View style={{ gap: Spacing.one }}>
+                  <ThemedText style={styles.questionText}>{q.questionTa}</ThemedText>
+                  <ThemedText style={[styles.questionText, { fontWeight: '500', opacity: 0.9, marginTop: 2 }]}>{q.questionEn}</ThemedText>
+                </View>
+              ) : (
+                <ThemedText style={styles.questionText}>
+                  {language === 'ta' ? q.questionTa : q.questionEn}
+                </ThemedText>
+              )}
 
               {/* Options Status */}
               <View style={styles.optionsStatusList}>
@@ -98,9 +105,16 @@ export default function ReviewView() {
                         },
                       ]}>
                       <ThemedText style={styles.optionChar}>{String.fromCharCode(65 + optIdx)}. </ThemedText>
-                      <ThemedText style={styles.optionVal}>
-                        {language === 'ta' ? optTa : optEn}
-                      </ThemedText>
+                      {language === 'bilingual' ? (
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <ThemedText style={styles.optionVal}>{optTa}</ThemedText>
+                          <ThemedText style={[styles.optionVal, { fontSize: 13, opacity: 0.8 }]}>{optEn}</ThemedText>
+                        </View>
+                      ) : (
+                        <ThemedText style={styles.optionVal}>
+                          {language === 'ta' ? optTa : optEn}
+                        </ThemedText>
+                      )}
                       {isCorrectOpt && <ThemedText style={{ marginLeft: 'auto', color: theme.success }}>✓</ThemedText>}
                       {isUserSelected && !isCorrectOpt && <ThemedText style={{ marginLeft: 'auto', color: theme.danger }}>✗</ThemedText>}
                     </View>
@@ -113,9 +127,16 @@ export default function ReviewView() {
                 <ThemedText style={styles.explanationTitle}>
                   {language === 'ta' ? 'விளக்கம் (Explanation):' : 'Explanation:'}
                 </ThemedText>
-                <ThemedText style={styles.explanationText}>
-                  {language === 'ta' ? q.explanationTa : q.explanationEn}
-                </ThemedText>
+                {language === 'bilingual' ? (
+                  <View style={{ gap: 4 }}>
+                    <ThemedText style={styles.explanationText}>{q.explanationTa}</ThemedText>
+                    <ThemedText style={[styles.explanationText, { opacity: 0.8, marginTop: 2 }]}>{q.explanationEn}</ThemedText>
+                  </View>
+                ) : (
+                  <ThemedText style={styles.explanationText}>
+                    {language === 'ta' ? q.explanationTa : q.explanationEn}
+                  </ThemedText>
+                )}
               </View>
             </ThemedView>
           );

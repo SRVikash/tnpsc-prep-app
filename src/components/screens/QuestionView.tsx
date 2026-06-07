@@ -99,9 +99,18 @@ export default function QuestionView() {
       <ScrollView style={styles.contentScroll} contentContainerStyle={styles.scrollContent}>
         {/* The Question */}
         <ThemedView type="backgroundElement" style={styles.questionCard}>
-          <ThemedText style={styles.questionText}>
-            {language === 'ta' ? currentQuestion.questionTa : currentQuestion.questionEn}
-          </ThemedText>
+          {language === 'bilingual' ? (
+            <View style={{ gap: Spacing.two }}>
+              <ThemedText style={styles.questionText}>{currentQuestion.questionTa}</ThemedText>
+              <ThemedText style={[styles.questionText, { fontWeight: '500', opacity: 0.9, marginTop: Spacing.one }]}>
+                {currentQuestion.questionEn}
+              </ThemedText>
+            </View>
+          ) : (
+            <ThemedText style={styles.questionText}>
+              {language === 'ta' ? currentQuestion.questionTa : currentQuestion.questionEn}
+            </ThemedText>
+          )}
         </ThemedView>
 
         {/* The Options */}
@@ -134,9 +143,20 @@ export default function QuestionView() {
                   </ThemedText>
                 </View>
                 <View style={styles.optionTextContainer}>
-                  <ThemedText style={[styles.optionText, { fontWeight: isSelected ? '700' : '500' }]}>
-                    {language === 'ta' ? optTa : optEn}
-                  </ThemedText>
+                  {language === 'bilingual' ? (
+                    <View style={{ gap: 2 }}>
+                      <ThemedText style={[styles.optionText, { fontWeight: isSelected ? '700' : '500' }]}>
+                        {optTa}
+                      </ThemedText>
+                      <ThemedText style={[styles.optionText, { fontSize: 13, opacity: 0.8 }]}>
+                        {optEn}
+                      </ThemedText>
+                    </View>
+                  ) : (
+                    <ThemedText style={[styles.optionText, { fontWeight: isSelected ? '700' : '500' }]}>
+                      {language === 'ta' ? optTa : optEn}
+                    </ThemedText>
+                  )}
                 </View>
               </Pressable>
             );
