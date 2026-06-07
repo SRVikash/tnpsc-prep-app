@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View, Pressable, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, View, Pressable, ScrollView, Modal, ActivityIndicator } from 'react-native';
 import { ThemedText } from '../themed-text';
 import { ThemedView } from '../themed-view';
 import { useApp } from '@/hooks/AppContext';
@@ -7,13 +7,67 @@ import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 import { SUBJECT_CATEGORIES } from '@/constants/mockData';
 import { CustomIcon } from '../ui/CustomIcon';
+import { useRewardedAd, TestIds } from 'react-native-google-mobile-ads';
+
+const PREMIUM_SUBJECTS = ['polity', 'economy', 'science'];
+const REWARDED_AD_UNIT_ID = __DEV__ ? TestIds.REWARDED : 'ca-app-pub-2856962584070142/7855835097';
 
 export default function QuizView() {
-  const { language, startQuiz, setCurrentSubView } = useApp();
+  const { language, startQuiz, setCurrentSubView, adsInitialized } = useApp();
   const theme = useTheme();
 
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [isAdLoading, setIsAdLoading] = useState(false);
+
+  const { isLoaded, isEarnedReward, isClosed, load, show } = useRewardedAd(REWARDED_AD_UNIT_ID, {
+    requestOptions: {
+      requestNonPersonalizedAdsOnly: true,
+    },
+  });
+
+  useEffect(() => {
+    if (adsInitialized) {
+      load();
+    }
+  }, [load, adsInitialized]);
+
+  useEffect(() => {
+    if (isEarnedReward && selectedCategory) {
+      startQuiz(selectedCategory, 10);
+      setModalVisible(false);
+      setSelectedCategory(null);
+    }
+  }, [isEarnedReward]);
+
+  useEffect(() => {
+    if (isClosed) {
+      setIsAdLoading(false);
+      load();
+    }
+  }, [isClosed]);
+
+  const handleCategoryPress = (categoryId: string) => {
+    if (PREMIUM_SUBJECTS.includes(categoryId)) {
+      setSelectedCategory(categoryId);
+      setModalVisible(true);
+    } else {
+      startQuiz(categoryId, 10);
+    }
+  };
+
+  const handleWatchAd = () => {
+    if (isLoaded) {
+      setIsAdLoading(true);
+      show();
+    } else {
+      load();
+    }
+  };
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
+    <>
+      <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
         <ThemedText style={styles.title}>
           {language === 'ta' ? 'பயிற்சித் தேர்வுகள்' : 'Practice Quizzes'}
@@ -50,7 +104,7 @@ export default function QuizView() {
           {SUBJECT_CATEGORIES.map((cat) => (
             <Pressable
               key={cat.id}
-              onPress={() => startQuiz(cat.id, 10)}
+              onPress={() => handleCategoryPress(cat.id)}
               style={({ pressed }) => [
                 styles.card,
                 {
@@ -62,9 +116,18 @@ export default function QuizView() {
                 <CustomIcon name={cat.iconName as any} size={24} color={cat.color} />
               </View>
 
-              <ThemedText style={styles.cardName}>
-                {language === 'ta' ? cat.nameTa : cat.nameEn}
-              </ThemedText>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+                <ThemedText style={styles.cardName}>
+                  {language === 'ta' ? cat.nameTa : cat.nameEn}
+                </ThemedText>
+                {PREMIUM_SUBJECTS.includes(cat.id) && (
+                  <View style={[styles.premiumBadge, { backgroundColor: `${theme.warning}15` }]}>
+                    <ThemedText style={[styles.premiumBadgeText, { color: theme.warning }]}>
+                      PRO
+                    </ThemedText>
+                  </View>
+                )}
+              </View>
 
               <View style={styles.metaRow}>
                 <ThemedText style={styles.metaText} themeColor="textSecondary">
@@ -123,7 +186,64 @@ export default function QuizView() {
       </Pressable>
 
       <View style={{ height: 100 }} />
-    </ScrollView>
+      </ScrollView>
+
+      {/* Premium Unlock Modal */}
+      <Modal
+        visible={modalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundElement }]}>
+            <View style={[styles.modalIconContainer, { backgroundColor: `${theme.warning}15` }]}>
+              <CustomIcon name="lock" size={36} color={theme.warning} />
+            </View>
+            
+            <ThemedText style={styles.modalTitle}>
+              {language === 'ta' ? 'பிரீமியம் பயிற்சித் தேர்வு!' : 'Premium Practice Quiz!'}
+            </ThemedText>
+            
+            <ThemedText style={styles.modalSubtitle} themeColor="textSecondary">
+              {language === 'ta' 
+                ? 'இந்த தேர்வைத் திறக்க ஒரு விளம்பரத்தைப் பாருங்கள்.' 
+                : 'Watch a short ad to unlock this premium practice quiz.'}
+            </ThemedText>
+
+            <View style={styles.modalButtons}>
+              <Pressable
+                onPress={() => setModalVisible(false)}
+                style={[styles.modalButton, styles.cancelBtn, { borderColor: theme.backgroundSelected }]}
+              >
+                <ThemedText style={styles.cancelBtnText}>
+                  {language === 'ta' ? 'வேண்டாம்' : 'No'}
+                </ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={handleWatchAd}
+                disabled={!isLoaded}
+                style={[
+                  styles.modalButton, 
+                  styles.confirmBtn, 
+                  { backgroundColor: theme.primary },
+                  !isLoaded && { opacity: 0.6 }
+                ]}
+              >
+                {isAdLoading ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <ThemedText style={styles.confirmBtnText}>
+                    {language === 'ta' ? 'விளம்பரம் பார்' : 'Watch Ad'}
+                  </ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -243,5 +363,81 @@ const styles = StyleSheet.create({
     color: '#1E3A8A',
     fontWeight: '700',
     fontSize: 13,
+  },
+  premiumBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  premiumBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.four,
+  },
+  modalContent: {
+    width: '90%',
+    maxWidth: 340,
+    borderRadius: Spacing.four,
+    padding: Spacing.four,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  modalIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: Spacing.two,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: Spacing.one,
+    textAlign: 'center',
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: Spacing.three,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    width: '100%',
+  },
+  modalButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: Spacing.two,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cancelBtn: {
+    borderWidth: 1.5,
+    backgroundColor: 'transparent',
+  },
+  cancelBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  confirmBtn: {
+    flexDirection: 'row',
+  },
+  confirmBtnText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
